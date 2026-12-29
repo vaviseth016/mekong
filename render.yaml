@@ -17,11 +17,11 @@ services:
       - key: DEBUG
         value: "false"
       - key: ALLOWED_HOSTS
-        sync: false # e.g. mekong-api.onrender.com
+        value: mekong-api.onrender.com
       - key: CORS_ALLOWED_ORIGINS
         value: https://mekong-red.vercel.app
       - key: CSRF_TRUSTED_ORIGINS
-        sync: false # e.g. https://mekong-api.onrender.com,https://mekong-red.vercel.app
+        value: https://mekong-api.onrender.com,https://mekong-red.vercel.app
       - key: NEXT_PUBLIC_SITE_URL
         value: https://mekong-red.vercel.app
       - key: DATABASE_URL
@@ -37,7 +37,7 @@ services:
       - key: STORAGE_BACKEND
         value: r2
       - key: R2_ACCOUNT_ID
-        sync: false
+        value: d4f100a543bf44cb4792bdc20600f0b7
       - key: R2_ACCESS_KEY_ID
         sync: false
       - key: R2_SECRET_ACCESS_KEY
@@ -49,7 +49,7 @@ services:
       - key: CAPTCHA_BACKEND
         value: noop # switch to "turnstile" once keys are set
       - key: TURNSTILE_SECRET_KEY
-        sync: false
+        value: ""
       - key: EMAIL_BACKEND
         value: console # switch to "smtp" with Resend/Brevo creds when ready
       - key: DEFAULT_FROM_EMAIL
@@ -57,13 +57,13 @@ services:
       - key: ADMIN_ALERT_BACKEND
         value: console # switch to "telegram" once bot token + chat id are set
       - key: TELEGRAM_BOT_TOKEN
-        sync: false
+        value: ""
       - key: TELEGRAM_BOT_USERNAME
-        sync: false
+        value: ""
       - key: TELEGRAM_WEBHOOK_SECRET
         generateValue: true
       - key: ADMIN_TELEGRAM_CHAT_ID
-        sync: false
+        value: ""
       - key: MAINTENANCE_CRON_SECRET
         generateValue: true
       - key: KHQR_MERCHANT_NAME
@@ -71,7 +71,7 @@ services:
       - key: KHQR_ACCOUNT_HINT
         value: ABA / Bakong KHQR
       - key: KHQR_IMAGE_URL
-        sync: false
+        value: ""
       - key: WEBAUTHN_RP_ID
         value: mekong-red.vercel.app
       - key: WEBAUTHN_RP_NAME
