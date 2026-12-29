@@ -13,6 +13,7 @@ from apps.common.security import get_trusted_client_ip, hash_ip
 from .auth import AuthBearer
 from .models import User
 from .services import AuthService
+from .telegram_bot import TelegramBotService
 
 router = Router()
 
@@ -30,6 +31,8 @@ def _serialize_private_user(user: User) -> dict:
         "default_province_id": str(user.default_province_id) if user.default_province_id else None,
         "is_identity_verified": user.is_identity_verified,
         "is_verified_contact": user.is_verified_contact,
+        "is_phone_verified": user.is_phone_verified,
+        "phone_verified_at": user.phone_verified_at.isoformat() if user.phone_verified_at else None,
         "email_verified_at": user.email_verified_at.isoformat() if user.email_verified_at else None,
         "status": user.status,
         "created_at": user.created_at.isoformat(),
@@ -251,3 +254,21 @@ def delete_me(request, payload: DeleteAccountIn):
 @router.get("/sellers/{seller_id}")
 def get_seller_profile(request, seller_id: UUID):
     return AuthService.get_public_seller_profile(seller_id)
+
+
+@router.post("/users/me/telegram-link", auth=AuthBearer())
+def create_telegram_link(request):
+    return TelegramBotService.create_link_token(request.auth)
+
+
+@router.post("/telegram/webhook")
+def telegram_webhook(request):
+    import json
+
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    secret_header = request.headers.get("X-Telegram-Bot-Api-Secret-Token")
+    try:
+        update = json.loads(request.body.decode("utf-8")) if request.body else {}
+    except (ValueError, UnicodeDecodeError):
+        update = {}
+    return TelegramBotService.handle_webhook(update, secret_header=secret_header, ip_hash=ip_hash)

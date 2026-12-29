@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Suspense } from "react";
-import { Globe, Heart, Plus, User as UserIcon } from "lucide-react";
+import { Globe, Heart, Plus, Shield, User as UserIcon } from "lucide-react";
 import { MekongLogo } from "@/components/brand/MekongLogo";
 import { HeaderSearchBar } from "@/components/layout/HeaderSearchBar";
 import { ThemeModeToggle } from "@/components/layout/ThemeModeToggle";
@@ -56,6 +56,17 @@ export function TopHeader({
             <Globe className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>{t.header.langSwitch}</span>
           </button>
+
+          {user && (user.role === "admin" || user.role === "moderator") && (
+            <Link
+              href="/admin"
+              aria-label={t.admin.navLabel}
+              title={t.admin.navLabel}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-btn hover:opacity-80 transition-opacity"
+            >
+              <Shield className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          )}
 
           <Link
             href="/me/favorites"

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from django.utils import timezone
+
 from apps.media.services import MediaService
 
 from .models import Category, Listing, Location
@@ -35,6 +37,8 @@ def serialize_location(loc: Location) -> dict:
 def serialize_listing_card(listing: Listing, *, is_favorited: bool = False) -> dict:
     imgs = list(listing.images.all()[:1]) if hasattr(listing, "_prefetched_objects_cache") and "images" in listing._prefetched_objects_cache else list(listing.images.order_by("sort_order")[:1])
     cover = MediaService.serialize(imgs[0]) if imgs else None
+    now = timezone.now()
+    is_featured = bool(listing.featured_until and listing.featured_until > now and listing.featured_tier)
     return {
         "id": str(listing.id),
         "short_code": listing.short_code,
@@ -64,7 +68,10 @@ def serialize_listing_card(listing: Listing, *, is_favorited: bool = False) -> d
             "id": str(listing.seller_id),
             "display_name": listing.seller.display_name,
             "is_verified_contact": listing.seller.is_verified_contact,
+            "is_phone_verified": listing.seller.is_phone_verified,
         },
+        "is_featured": is_featured,
+        "featured_tier": listing.featured_tier if is_featured else "",
         "cover_image": cover,
         "is_favorited": is_favorited,
         "published_at": listing.published_at.isoformat() if listing.published_at else None,
@@ -90,6 +97,7 @@ def serialize_listing_detail(listing: Listing, *, is_favorited: bool = False) ->
                 "display_name": listing.seller.display_name,
                 "avatar_url": listing.seller.avatar_url,
                 "is_verified_contact": listing.seller.is_verified_contact,
+                "is_phone_verified": listing.seller.is_phone_verified,
                 "joined_at": listing.seller.created_at.isoformat(),
             },
             "sold_at": listing.sold_at.isoformat() if listing.sold_at else None,

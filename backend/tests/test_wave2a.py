@@ -1,0 +1,249 @@
+"""Wave 2A backend tests: Telegram Bot $0 phone verify, KHQR Boost orders, Saved Searches, Admin APIs, Maintenance cron."""
+
+from __future__ import annotations
+
+import io
+import json
+from datetime import timedelta
+
+import pytest
+from django.test import Client, override_settings
+from django.utils import timezone
+from PIL import Image
+
+from apps.accounts.telegram_bot import TelegramBotService
+from apps.common.exceptions import ConflictError, ForbiddenError, RateLimitedError
+from apps.listings.models import Listing, SavedSearch
+from apps.listings.services import ListingLifecycleService, SavedSearchService
+from apps.moderation.models import Report
+from apps.moderation.services import ModerationService
+from apps.promotions.models import BoostOrder
+from apps.promotions.services import BoostService
+from apps.search.adapters import DatabaseSearchAdapter, SearchQuery
+
+
+def _make_slip_bytes(color=(20, 120, 110), size=(400, 600)) -> bytes:
+    img = Image.new("RGB", size, color)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+@pytest.mark.django_db
+@override_settings(TELEGRAM_WEBHOOK_SECRET="wh-secret-123", TELEGRAM_BOT_USERNAME="mekong_test_bot")
+def test_telegram_link_phone_verification_antispoof_and_quota(make_user, ref_data):
+    user = make_user("tgverify@example.com", phone="+85512000001")
+    link = TelegramBotService.create_link_token(user)
+    assert "t.me/mekong_test_bot?start=" in link["deep_link_url"]
+
+    # Wrong webhook secret rejected
+    with pytest.raises(ForbiddenError):
+        TelegramBotService.handle_webhook({"message": {}}, secret_header="wrong")
+
+    # /start <token> links telegram_id
+    res1 = TelegramBotService.handle_webhook(
+        {
+            "message": {
+                "from": {"id": 99887766, "username": "kh_verified"},
+                "chat": {"id": 99887766},
+                "text": f"/start {link['token']}",
+            }
+        },
+        secret_header="wh-secret-123",
+    )
+    assert res1["handled"] == "telegram_linked"
+
+    # Spoofed contact (contact.user_id != from.id) rejected
+    with pytest.raises(ForbiddenError) as exc:
+        TelegramBotService.handle_webhook(
+            {
+                "message": {
+                    "from": {"id": 99887766},
+                    "chat": {"id": 99887766},
+                    "contact": {"user_id": 11111111, "phone_number": "85512345678"},
+                }
+            },
+            secret_header="wh-secret-123",
+        )
+    assert exc.value.code == "CONTACT_OWNER_MISMATCH"
+
+    # Genuine shared contact verifies phone +855
+    res2 = TelegramBotService.handle_webhook(
+        {
+            "message": {
+                "from": {"id": 99887766},
+                "chat": {"id": 99887766},
+                "contact": {"user_id": 99887766, "phone_number": "85512345678"},
+            }
+        },
+        secret_header="wh-secret-123",
+    )
+    assert res2["handled"] == "phone_verified"
+    user.refresh_from_db()
+    assert user.is_phone_verified is True
+    assert user.phone_e164 == "+85512345678"
+
+    # Verified phone quota is 25/day (can post >10 listings)
+    for i in range(11):
+        ListingLifecycleService.create_listing(
+            seller=user,
+            category_id=ref_data["general"].id,
+            location_id=ref_data["pp"].id,
+            title=f"Verified Seller Item {i}",
+            description="Testing quota 25",
+            price_amount="15",
+            currency="USD",
+        )
+    assert Listing.objects.filter(seller=user).count() == 11
+
+
+@pytest.mark.django_db
+def test_boost_khqr_dedupe_approve_cap_and_autorevoke(make_user, ref_data):
+    seller = make_user("boostseller@example.com", phone="+85512888999")
+    admin = make_user("boostadmin@example.com", role="admin")
+
+    listings = [
+        ListingLifecycleService.create_listing(
+            seller=seller,
+            category_id=ref_data["general"].id,
+            location_id=ref_data["pp"].id,
+            title=f"Organic Item {i}",
+            description="desc",
+            price_amount="20",
+            currency="USD",
+        )
+        for i in range(6)
+    ]
+    # Make seller older than 7 days if needed — we already posted 6; test slip & featured cap
+    slip = _make_slip_bytes((15, 118, 110))
+    order = BoostService.create_order(
+        seller=seller,
+        listing_id=listings[0].id,
+        package_type=BoostOrder.PackageType.HOME_FEATURED,
+        slip_bytes=slip,
+    )
+    assert order.status == BoostOrder.Status.PENDING
+    assert order.reference_code.startswith("MK-")
+
+    # Duplicate slip sha256 blocked
+    with pytest.raises(ConflictError) as exc:
+        BoostService.create_order(
+            seller=seller,
+            listing_id=listings[1].id,
+            package_type=BoostOrder.PackageType.HOME_FEATURED,
+            slip_bytes=slip,
+        )
+    assert exc.value.code == "DUPLICATE_PAYMENT_SLIP"
+
+    # Admin approves order
+    approved = BoostService.review_order(actor=admin, order_id=order.id, action="approve")
+    assert approved.status == BoostOrder.Status.APPROVED
+    listings[0].refresh_from_db()
+    assert listings[0].featured_tier == "home"
+
+    # Search cap: limit=5 -> max_featured = max(1, floor(5*0.2)) = 1
+    res = DatabaseSearchAdapter().search(SearchQuery(sort="newest", limit=5))
+    assert len(res.items) == 5
+    assert res.items[0].id == listings[0].id
+
+    # 5 unique scam reports auto-hide listing AND auto-revoke active boost (no refund)
+    for i in range(5):
+        rep = make_user(f"brep{i}@example.com", phone=f"+8551200020{i}", telegram=f"brep_{i}")
+        ModerationService.submit_report(reporter=rep, listing_id=listings[0].id, reason=Report.Reason.SCAM)
+
+    order.refresh_from_db()
+    listings[0].refresh_from_db()
+    assert order.status == BoostOrder.Status.REVOKED
+    assert listings[0].featured_tier == ""
+    assert listings[0].featured_until is None
+
+
+@pytest.mark.django_db
+def test_saved_search_limits_and_hourly_alert_throttle(make_user, ref_data):
+    member = make_user("ssmember@example.com", phone="+85512444555")
+    member.telegram_id = 55667788
+    member.save(update_fields=["telegram_id"])
+
+    for i in range(5):
+        SavedSearchService.create(user=member, name=f"Alert {i}", query_params={"q": "Prius"})
+    with pytest.raises(RateLimitedError) as exc:
+        SavedSearchService.create(user=member, name="Overflow", query_params={"q": "iPhone"})
+    assert exc.value.code == "SAVED_SEARCH_LIMIT_REACHED"
+
+    # Backdate created_at so new listing counts as newer
+    ss = SavedSearch.objects.filter(user=member).first()
+    ss.created_at = timezone.now() - timedelta(hours=2)
+    ss.save(update_fields=["created_at"])
+
+    seller = make_user("ssseller@example.com", phone="+85512444666")
+    ListingLifecycleService.create_listing(
+        seller=seller,
+        category_id=ref_data["cars"].id,
+        location_id=ref_data["pp"].id,
+        title="Toyota Prius 2015",
+        description="Fresh listing",
+        price_amount="15000",
+        currency="USD",
+    )
+
+    assert SavedSearchService.dispatch_alerts() == 5
+    # Second immediate call throttled (max 1/hour)
+    assert SavedSearchService.dispatch_alerts() == 0
+
+
+@pytest.mark.django_db
+def test_admin_overview_audit_logs_and_maintenance_endpoint(make_user):
+    make_user("m_member@example.com", password="StrongPassword123!", role="member")
+    make_user("m_admin@example.com", password="StrongPassword123!", role="admin")
+    client = Client()
+
+    # Member forbidden on /admin/overview
+    tok_member = client.post(
+        "/api/v1/auth/login",
+        data=json.dumps({"email": "m_member@example.com", "password": "StrongPassword123!"}),
+        content_type="application/json",
+    ).json()["access_token"]
+    assert (
+        client.get("/api/v1/admin/overview", HTTP_AUTHORIZATION=f"Bearer {tok_member}").status_code
+        == 403
+    )
+
+    # Admin allowed on /admin/overview & /admin/audit-logs
+    tok_admin = client.post(
+        "/api/v1/auth/login",
+        data=json.dumps({"email": "m_admin@example.com", "password": "StrongPassword123!"}),
+        content_type="application/json",
+    ).json()["access_token"]
+    ov = client.get("/api/v1/admin/overview", HTTP_AUTHORIZATION=f"Bearer {tok_admin}")
+    assert ov.status_code == 200
+    assert "pending_boosts" in ov.json()
+    logs = client.get("/api/v1/admin/audit-logs", HTTP_AUTHORIZATION=f"Bearer {tok_admin}")
+    assert logs.status_code == 200
+    assert "items" in logs.json()
+
+    # Maintenance endpoint returns 404 when secret unset
+    with override_settings(MAINTENANCE_CRON_SECRET=""):
+        r404 = client.post(
+            "/api/v1/internal/maintenance/run",
+            data=json.dumps({"scope": "hourly"}),
+            content_type="application/json",
+        )
+        assert r404.status_code == 404
+
+    # Wrong secret -> 403, valid secret -> 200
+    with override_settings(MAINTENANCE_CRON_SECRET="cron-secret-xyz"):
+        r403 = client.post(
+            "/api/v1/internal/maintenance/run",
+            data=json.dumps({"scope": "hourly"}),
+            content_type="application/json",
+            HTTP_X_MAINTENANCE_SECRET="wrong",
+        )
+        assert r403.status_code == 403
+        r200 = client.post(
+            "/api/v1/internal/maintenance/run",
+            data=json.dumps({"scope": "all"}),
+            content_type="application/json",
+            HTTP_X_MAINTENANCE_SECRET="cron-secret-xyz",
+        )
+        assert r200.status_code == 200
+        assert r200.json()["flushed_views"] is True

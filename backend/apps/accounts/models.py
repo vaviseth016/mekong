@@ -56,6 +56,7 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDv7TimestampedModel):
     display_name = models.CharField(max_length=120)
     avatar_url = models.URLField(max_length=500, blank=True, default="")
     phone_e164 = models.CharField(max_length=20, null=True, blank=True, db_index=True)
+    phone_verified_at = models.DateTimeField(null=True, blank=True)
     telegram_username = models.CharField(max_length=32, null=True, blank=True, db_index=True)
     default_province_id = models.UUIDField(null=True, blank=True)
     is_verified_contact = models.BooleanField(default=False)
@@ -75,6 +76,10 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDv7TimestampedModel):
     @property
     def is_identity_verified(self) -> bool:
         return bool(self.email_verified_at or self.telegram_id)
+
+    @property
+    def is_phone_verified(self) -> bool:
+        return bool(self.phone_verified_at and self.phone_e164)
 
     def save(self, *args, **kwargs):
         if self.email == "":
@@ -125,3 +130,15 @@ class VerificationToken(UUIDv7TimestampedModel):
 
     class Meta:
         db_table = "verification_tokens"
+
+
+class TelegramLinkToken(UUIDv7TimestampedModel):
+    """Single-use 10-minute deep-link token connecting a Mekong user to the Telegram Bot."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="telegram_link_tokens")
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField(db_index=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "telegram_link_tokens"

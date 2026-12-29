@@ -2,6 +2,7 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { FilterSheet } from "@/components/listings/FilterSheet";
 import { ListingFeedClient } from "@/components/listings/ListingFeedClient";
+import { SaveSearchButton } from "@/components/listings/SaveSearchButton";
 import {
   fetchCategoriesSSR,
   fetchListingsSSR,
@@ -147,6 +148,21 @@ export default async function SearchPage({
           >
             {t.search.resetFilters}
           </Link>
+          <div className="ml-auto">
+            <SaveSearchButton
+              queryParams={{
+                q: sp.q,
+                category: sp.category,
+                location: sp.location,
+                min_price: sp.min_price,
+                max_price: sp.max_price,
+                condition: sp.condition,
+                price_type: sp.price_type,
+                sort: sortMode !== "newest" ? sortMode : undefined,
+              }}
+              defaultName={activeFilters.map((f) => f.label).join(" • ")}
+            />
+          </div>
         </div>
       )}
 

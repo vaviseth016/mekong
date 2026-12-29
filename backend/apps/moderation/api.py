@@ -136,3 +136,55 @@ def delete_blocklist(request, block_id: UUID):
     ip_hash = hash_ip(get_trusted_client_ip(request))
     BlocklistService.remove_block(actor=request.auth, block_id=block_id, ip_hash=ip_hash)
     return {"deleted": True}
+
+
+@router.get("/admin/overview", auth=AuthBearer())
+def admin_overview(request):
+    from django.db.models import Sum
+
+    from apps.accounts.models import User
+    from apps.listings.models import Listing
+    from apps.promotions.models import BoostOrder
+
+    require_moderator(request.auth)
+    revenue = (
+        BoostOrder.objects.filter(status__in=[BoostOrder.Status.APPROVED, BoostOrder.Status.EXPIRED]).aggregate(
+            total=Sum("amount_usd")
+        )["total"]
+        or 0
+    )
+    return {
+        "active_listings": Listing.objects.filter(status=Listing.Status.ACTIVE).count(),
+        "open_reports": Report.objects.filter(status=Report.Status.OPEN).count(),
+        "pending_boosts": BoostOrder.objects.filter(status=BoostOrder.Status.PENDING).count(),
+        "approved_boost_revenue_usd": str(revenue),
+        "total_users": User.objects.filter(status=User.Status.ACTIVE).count(),
+        "verified_phone_users": User.objects.filter(
+            status=User.Status.ACTIVE, phone_verified_at__isnull=False
+        ).count(),
+    }
+
+
+@router.get("/admin/audit-logs", auth=AuthBearer())
+def admin_audit_logs(request, limit: int = 100):
+    from .models import AuditLog
+
+    require_moderator(request.auth)
+    clamped = max(1, min(int(limit or 100), 200))
+    logs = AuditLog.objects.select_related("actor").order_by("-created_at")[:clamped]
+    return {
+        "items": [
+            {
+                "id": str(log.id),
+                "actor_name": log.actor.display_name if log.actor else "System",
+                "actor_email": log.actor.email if log.actor else None,
+                "action": log.action,
+                "target_type": log.target_type,
+                "target_id": log.target_id,
+                "reason": log.reason,
+                "metadata": log.metadata,
+                "created_at": log.created_at.isoformat(),
+            }
+            for log in logs
+        ]
+    }

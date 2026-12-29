@@ -14,6 +14,7 @@
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — ស្ថាបត្យកម្មបច្ចេកទេស (`v1.2.0-audited`): Modular Monolith Blueprint, Next.js BFF Auth Proxy, Tech Stack (`Django>=5.2.8,<5.3`), Adapters (`Storage`, `Search`, `Captcha`, `Email`, `AdminAlert`), Design Tokens, Defense-in-Depth Flow, Zero-Downtime Playbook, និង Local Dev + PostgreSQL 16/Redis 7 CI Parity។
 - [docs/DESIGN_SYSTEM.md](./docs/DESIGN_SYSTEM.md) — Master Design System (`v1.1.0-promax`): 2 Preserved `60-30-10` Presets switchable via `data-theme` (**Preset 1 `river-teal`**: `#0F766E` + `#B45309`, **Preset 2 `retail-giant`**: `#232F3E` + `#C8371D`/`#C2410C` + `#FF9900`, WCAG AA verified), Mekong SVG Logo marks, Three-Layer `tokens.css` (Light/Dark), Khmer Typography (`15–16px` / `LH 1.7`), `lucide-react` vector icons, និង `shadcn/ui` + Next.js component specs។
 - [docs/DEPLOY_FREE_TIER.md](./docs/DEPLOY_FREE_TIER.md) — ការណែនាំ Deploy កម្រិតទី ១ (**`$0/ខែ` Staging/Pilot**): GitHub CI + Neon Postgres 16 + Upstash Redis 7 + Cloudflare R2/Turnstile + Render Free (`render.yaml`) + Vercel Hobby (`sin1`)។
+- [docs/PHASE2_WAVE2A_SPEC.md](./docs/PHASE2_WAVE2A_SPEC.md) — Spec Phase 2 Wave 2A (`v2.0.0-wave2a`): PWA + Telegram Bot `$0` Phone Verify + Boost/Featured (KHQR Slip) + Saved Searches + Next.js `/admin` 4-Tab Dashboard + `$0` GitHub Actions Cron។
 
 ---
 

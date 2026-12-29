@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -10,6 +11,7 @@ from uuid import UUID
 
 from django.conf import settings
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.common.text import normalize_khmer_text
 from apps.common.value_objects import Money, PaginationCursor
@@ -136,6 +138,19 @@ class DatabaseSearchAdapter:
 
         total_count = qs.count()
 
+        # Wave 2A: Interleave active Featured listings on page 1 (strictly capped <= 20%)
+        featured_items: list[Listing] = []
+        if sort_mode == "newest" and not query.cursor and not query.seller_id:
+            now = timezone.now()
+            max_featured = max(1, math.floor(limit * 0.2))
+            feat_tiers = ["home", "category"] if query.category_slug_or_id else ["home"]
+            featured_items = list(
+                qs.filter(featured_until__gt=now, featured_tier__in=feat_tiers)
+                .order_by("-featured_until", "-published_at", "-id")[:max_featured]
+            )
+            if featured_items:
+                qs = qs.exclude(id__in=[f.id for f in featured_items])
+
         # Keyset / Seek cursor filtering
         if query.cursor:
             cur = PaginationCursor.decode(query.cursor)
@@ -158,12 +173,14 @@ class DatabaseSearchAdapter:
         else:
             qs = qs.order_by("-published_at", "-id")
 
-        rows = list(qs[: limit + 1])
-        has_more = len(rows) > limit
-        items = rows[:limit]
+        organic_limit = max(0, limit - len(featured_items))
+        rows = list(qs[: organic_limit + 1])
+        has_more = len(rows) > organic_limit
+        organic_items = rows[:organic_limit]
+        items = featured_items + organic_items
         next_cursor = None
-        if has_more and items:
-            last = items[-1]
+        if has_more and organic_items:
+            last = organic_items[-1]
             sort_val = (
                 (last.published_at.isoformat() if last.published_at else "")
                 if sort_mode == "newest"

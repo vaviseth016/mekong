@@ -20,7 +20,9 @@ async function proxyRequest(
     joinedPath === "categories" ||
     joinedPath === "locations" ||
     joinedPath === "me/listings" ||
-    joinedPath === "me/favorites";
+    joinedPath === "me/favorites" ||
+    joinedPath === "me/boosts" ||
+    joinedPath === "me/saved-searches";
   const targetUrl = `${API_V1_BASE}/${joinedPath}${needsTrailingSlash ? "/" : ""}${req.nextUrl.search}`;
 
   const accessToken = req.cookies.get(ACCESS_COOKIE)?.value;
@@ -82,6 +84,25 @@ async function proxyRequest(
       } else {
         shouldClearCookies = true;
       }
+    }
+
+    const upstreamContentType = (
+      upstream.headers.get("content-type") || ""
+    ).toLowerCase();
+
+    if (upstream.ok && upstreamContentType.startsWith("image/")) {
+      const imageBytes = await upstream.arrayBuffer();
+      const res = new NextResponse(imageBytes, {
+        status: upstream.status,
+        headers: {
+          "Content-Type": upstreamContentType,
+          "Cache-Control": "private, max-age=60",
+        },
+      });
+      if (refreshedTokens) {
+        applySessionCookies(res, refreshedTokens);
+      }
+      return res;
     }
 
     const data = await safeParseJson(upstream);

@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Inter, Noto_Sans_Khmer } from "next/font/google";
 import "@/styles/globals.css";
 import { TopHeader } from "@/components/layout/TopHeader";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { Footer } from "@/components/layout/Footer";
+import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import { getServerLang } from "@/lib/i18n/server";
 import { fetchCurrentUserSSR, fetchLocationsSSR } from "@/lib/api/server";
@@ -21,6 +22,10 @@ const inter = Inter({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  themeColor: "#0F766E",
+};
+
 export const metadata: Metadata = {
   title: {
     default: "មេគង្គ (Mekong) — ទីផ្សារទិញ-លក់ទំនុកចិត្តខ្ពស់នៅកម្ពុជា",
@@ -28,6 +33,19 @@ export const metadata: Metadata = {
   },
   description:
     "Cambodia's trust-first, mobile-first C2C classifieds marketplace. Buy and sell cars, phones, real estate, and more with verified contacts.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Mekong",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/icons/icon-192.png",
+  },
 };
 
 export default async function RootLayout({
@@ -63,6 +81,7 @@ export default async function RootLayout({
           </main>
           <Footer />
           <BottomNav />
+          <PwaRegistrar />
         </LanguageProvider>
       </body>
     </html>

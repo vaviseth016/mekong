@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BadgeCheck, Heart, ImageOff, MapPin } from "lucide-react";
+import { BadgeCheck, Heart, ImageOff, MapPin, ShieldCheck, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { bffFetch, ApiClientError } from "@/lib/api/client";
 import type { ListingCardItem } from "@/lib/api/types";
@@ -86,6 +86,15 @@ export function ListingCard({ listing, showStatusBadge = false }: ListingCardPro
             </div>
           )}
 
+          {listing.is_featured && listing.status === "active" && (
+            <div className="absolute left-2 top-2">
+              <Badge variant="cta" className="shadow-sm">
+                <Sparkles className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                <span>{t.boost.badgeFeatured}</span>
+              </Badge>
+            </div>
+          )}
+
           {showStatusBadge && listing.status !== "active" && listing.status !== "sold" && (
             <div className="absolute left-2 top-2">
               <Badge variant="warning">
@@ -134,13 +143,22 @@ export function ListingCard({ listing, showStatusBadge = false }: ListingCardPro
               <span className="truncate">{locationName}</span>
             </span>
 
-            {listing.seller.is_verified_contact && (
+            {listing.seller.is_phone_verified ? (
               <span
                 className="inline-flex shrink-0 items-center gap-0.5 rounded-chip bg-verified-soft px-1.5 py-0.5 text-xs font-semibold text-verified-soft-fg"
-                title={t.listing.verifiedSeller}
+                title={t.telegramVerify.phoneVerifiedTooltip}
               >
-                <BadgeCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               </span>
+            ) : (
+              listing.seller.is_verified_contact && (
+                <span
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded-chip bg-verified-soft px-1.5 py-0.5 text-xs font-semibold text-verified-soft-fg"
+                  title={t.listing.verifiedSeller}
+                >
+                  <BadgeCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                </span>
+              )
             )}
           </div>
         </div>

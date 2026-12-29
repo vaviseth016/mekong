@@ -28,7 +28,7 @@ from apps.moderation.keyword_trie import scan_prohibited_keywords
 from apps.moderation.services import AuditLogService, BlocklistService
 
 from .hierarchy import get_top_level_category_id
-from .models import Category, Favorite, Listing, Location
+from .models import Category, Favorite, Listing, Location, SavedSearch
 from .validators import validate_category_attributes, validate_realistic_price
 
 _VIEW_DELTAS_KEY = "views:buffered:deltas"
@@ -78,11 +78,12 @@ class ListingLifecycleService:
         now = timezone.now()
         age_days = (now - seller.created_at).days
         new_days = int(getattr(settings, "NEW_USER_QUOTA_DAYS", 7))
-        quota = (
-            int(getattr(settings, "NEW_USER_DAILY_QUOTA", 3))
-            if age_days < new_days
-            else int(getattr(settings, "REGULAR_USER_DAILY_QUOTA", 10))
-        )
+        if getattr(seller, "is_phone_verified", False):
+            quota = int(getattr(settings, "VERIFIED_PHONE_DAILY_QUOTA", 25))
+        elif age_days < new_days:
+            quota = int(getattr(settings, "NEW_USER_DAILY_QUOTA", 3))
+        else:
+            quota = int(getattr(settings, "REGULAR_USER_DAILY_QUOTA", 10))
         day_start = now - timedelta(hours=24)
         posted_today = Listing.all_objects.filter(
             seller=seller,
@@ -532,3 +533,141 @@ class FavoriteService:
     @staticmethod
     def remove(*, user, listing_id) -> None:
         Favorite.objects.filter(user=user, listing_id=listing_id).delete()
+
+
+def _send_expiry_reminders() -> int:
+    from apps.accounts.telegram_bot import TelegramBotNotifier
+
+    now = timezone.now()
+    horizon = now + timedelta(days=3)
+    due = (
+        Listing.objects.select_related("seller")
+        .filter(
+            status=Listing.Status.ACTIVE,
+            expires_at__isnull=False,
+            expires_at__gt=now,
+            expires_at__lte=horizon,
+            expiry_reminded_at__isnull=True,
+            seller__telegram_id__isnull=False,
+        )
+        .order_by("expires_at")[:100]
+    )
+    sent = 0
+    base_url = getattr(settings, "FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
+    for listing in due:
+        ok = TelegramBotNotifier.send_message(
+            listing.seller.telegram_id,
+            f"ទំនិញ \"{listing.title}\" ជិតផុតកំណត់ក្នុង 3 ថ្ងៃទៀត។ ចុចបន្តអាយុ 30 ថ្ងៃឥតគិតថ្លៃ៖ {base_url}/me/listings",
+        )
+        if ok:
+            listing.expiry_reminded_at = now
+            listing.save(update_fields=["expiry_reminded_at", "updated_at"])
+            sent += 1
+    return sent
+
+
+ListingLifecycleService.send_expiry_reminders = staticmethod(_send_expiry_reminders)  # type: ignore[attr-defined]
+
+
+class SavedSearchService:
+    """Saved search alerts (cap 5/user, 15 for verified phone; max 1 Telegram alert/hour)."""
+
+    _ALLOWED_KEYS = {"q", "category", "location", "min_price", "max_price", "condition", "price_type", "sort"}
+
+    @staticmethod
+    def serialize(obj: SavedSearch) -> dict:
+        return {
+            "id": str(obj.id),
+            "name": obj.name,
+            "query_params": obj.query_params or {},
+            "is_active": obj.is_active,
+            "last_notified_at": obj.last_notified_at.isoformat() if obj.last_notified_at else None,
+            "created_at": obj.created_at.isoformat(),
+        }
+
+    @staticmethod
+    def list_for_user(user) -> list[SavedSearch]:
+        return list(SavedSearch.objects.filter(user=user).order_by("-created_at"))
+
+    @classmethod
+    def create(cls, *, user, name: str, query_params: dict) -> SavedSearch:
+        limit = (
+            int(getattr(settings, "SAVED_SEARCH_LIMIT_VERIFIED", 15))
+            if getattr(user, "is_phone_verified", False)
+            else int(getattr(settings, "SAVED_SEARCH_LIMIT_MEMBER", 5))
+        )
+        if SavedSearch.objects.filter(user=user).count() >= limit:
+            raise RateLimitedError(
+                f"Saved search limit reached ({limit} max for your account tier).",
+                code="SAVED_SEARCH_LIMIT_REACHED",
+            )
+        clean_name = normalize_khmer_text(name)[:120]
+        if not clean_name:
+            raise ValidationDomainError("Saved search name is required.", code="INVALID_NAME")
+        clean_params = {
+            k: str(v).strip()[:120]
+            for k, v in (query_params or {}).items()
+            if k in cls._ALLOWED_KEYS and v is not None and str(v).strip() != ""
+        }
+        if not clean_params:
+            raise ValidationDomainError("At least one search filter or keyword is required.", code="EMPTY_QUERY")
+        return SavedSearch.objects.create(user=user, name=clean_name, query_params=clean_params)
+
+    @staticmethod
+    def delete(*, user, search_id) -> None:
+        obj = SavedSearch.objects.filter(id=search_id).first()
+        if not obj:
+            raise NotFoundError("Saved search not found.")
+        if obj.user_id != user.id:
+            raise ForbiddenError("You can only delete your own saved searches.")
+        obj.delete()
+
+    @classmethod
+    def dispatch_alerts(cls) -> int:
+        from urllib.parse import urlencode
+
+        from apps.accounts.telegram_bot import TelegramBotNotifier
+        from apps.search.adapters import SearchQuery, get_search_adapter
+
+        now = timezone.now()
+        throttle_cutoff = now - timedelta(hours=1)
+        candidates = (
+            SavedSearch.objects.select_related("user")
+            .filter(is_active=True, user__telegram_id__isnull=False, user__status=User.Status.ACTIVE)
+            .order_by("last_notified_at")[:100]
+        )
+        adapter = get_search_adapter()
+        base_url = getattr(settings, "FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
+        sent = 0
+        for saved in candidates:
+            if saved.last_notified_at and saved.last_notified_at > throttle_cutoff:
+                continue
+            qp = saved.query_params or {}
+            res = adapter.search(
+                SearchQuery(
+                    q=qp.get("q", ""),
+                    category_slug_or_id=qp.get("category"),
+                    location_slug_or_id=qp.get("location"),
+                    min_price=qp.get("min_price"),
+                    max_price=qp.get("max_price"),
+                    condition=qp.get("condition"),
+                    price_type=qp.get("price_type"),
+                    sort="newest",
+                    limit=5,
+                )
+            )
+            since = saved.last_notified_at or saved.created_at
+            new_matches = [item for item in res.items if item.published_at and item.published_at > since]
+            if not new_matches:
+                continue
+            search_url = f"{base_url}/search?{urlencode(qp)}"
+            titles = "\n".join(f"- {m.title} (${m.price_normalized_usd})" for m in new_matches[:3])
+            ok = TelegramBotNotifier.send_message(
+                saved.user.telegram_id,
+                f"មានទំនិញថ្មី {len(new_matches)} មុខត្រូវនឹង \"{saved.name}\":\n{titles}\n{search_url}",
+            )
+            if ok:
+                saved.last_notified_at = now
+                saved.save(update_fields=["last_notified_at", "updated_at"])
+                sent += 1
+        return sent

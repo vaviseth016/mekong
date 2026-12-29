@@ -58,6 +58,7 @@ export interface SellerSummary {
   id: string;
   display_name: string;
   is_verified_contact: boolean;
+  is_phone_verified?: boolean;
   avatar_url?: string;
   joined_at?: string;
 }
@@ -80,6 +81,8 @@ export interface ListingCardItem {
   seller: SellerSummary;
   cover_image: ListingImageItem | null;
   is_favorited: boolean;
+  is_featured?: boolean;
+  featured_tier?: string;
   published_at: string | null;
   expires_at: string | null;
 }
@@ -141,6 +144,8 @@ export interface PrivateUser {
   default_province_id: string | null;
   is_identity_verified: boolean;
   is_verified_contact: boolean;
+  is_phone_verified?: boolean;
+  phone_verified_at?: string | null;
   email_verified_at: string | null;
   status: string;
   created_at: string;
@@ -152,6 +157,7 @@ export interface PublicSellerProfile {
   avatar_url: string;
   default_province_id: string | null;
   is_verified_contact: boolean;
+  is_phone_verified?: boolean;
   joined_at: string;
   active_listings_count: number;
   sold_listings_count: number;
@@ -168,4 +174,99 @@ export interface ApiErrorPayload {
   error?: string;
   code?: string;
   detail?: string | Array<{ msg?: string; loc?: string[] }>;
+}
+
+export interface TelegramLinkResponse {
+  token: string;
+  bot_username: string;
+  deep_link_url: string;
+  expires_in_seconds: number;
+}
+
+export interface BoostPackageItem {
+  code: "top_bump" | "category_featured" | "home_featured" | string;
+  name_km: string;
+  name_en: string;
+  price_usd: string;
+  duration_days: number;
+  description_km: string;
+  description_en: string;
+}
+
+export interface BoostPackagesResponse {
+  items: BoostPackageItem[];
+  khqr: {
+    merchant_name: string;
+    account_hint: string;
+    image_url?: string;
+  };
+}
+
+export interface BoostOrderItem {
+  id: string;
+  listing_id: string;
+  listing_title?: string;
+  listing_canonical_path?: string;
+  seller_id: string;
+  seller_name: string;
+  package_type: string;
+  amount_usd: string;
+  reference_code: string;
+  status: "pending" | "approved" | "rejected" | "expired" | "revoked" | string;
+  starts_at: string | null;
+  expires_at: string | null;
+  reviewed_at: string | null;
+  rejection_reason: string;
+  created_at: string;
+}
+
+export interface SavedSearchItem {
+  id: string;
+  name: string;
+  query_params: Record<string, string>;
+  is_active: boolean;
+  last_notified_at: string | null;
+  created_at: string;
+}
+
+export interface AdminOverview {
+  active_listings: number;
+  open_reports: number;
+  pending_boosts: number;
+  approved_boost_revenue_usd: string;
+  total_users: number;
+  verified_phone_users: number;
+}
+
+export interface AdminReportItem {
+  id: string;
+  listing_id: string;
+  listing_title: string;
+  listing_status: string;
+  reporter_id: string;
+  reason: string;
+  details: string;
+  status: string;
+  created_at: string;
+}
+
+export interface AdminBlocklistItem {
+  id: string;
+  identifier_type: string;
+  value_normalized: string;
+  reason: string;
+  expires_at: string | null;
+  created_at: string;
+}
+
+export interface AdminAuditLogItem {
+  id: string;
+  actor_name: string;
+  actor_email: string | null;
+  action: string;
+  target_type: string;
+  target_id: string;
+  reason: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
 }

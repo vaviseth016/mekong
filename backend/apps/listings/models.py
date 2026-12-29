@@ -116,6 +116,10 @@ class Listing(SoftDeletableModel, UUIDv7TimestampedModel):
     view_count = models.PositiveIntegerField(default=0)
     contact_reveal_count = models.PositiveIntegerField(default=0)
 
+    featured_tier = models.CharField(max_length=16, blank=True, default="", db_index=True)
+    featured_until = models.DateTimeField(null=True, blank=True, db_index=True)
+    expiry_reminded_at = models.DateTimeField(null=True, blank=True)
+
     expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
     published_at = models.DateTimeField(null=True, blank=True, db_index=True)
     sold_at = models.DateTimeField(null=True, blank=True)
@@ -155,3 +159,17 @@ class Favorite(UUIDv7TimestampedModel):
         constraints = [
             models.UniqueConstraint(fields=["user", "listing"], name="uniq_favorite_user_listing"),
         ]
+
+
+class SavedSearch(UUIDv7TimestampedModel):
+    """Saved filter query for hourly Telegram alerts (capped 5 / 15 verified phone)."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_searches")
+    name = models.CharField(max_length=120)
+    query_params = models.JSONField(default=dict, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_notified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "saved_searches"
+        ordering = ["-created_at"]

@@ -595,6 +595,7 @@ class AuthService:
             "avatar_url": user.avatar_url,
             "default_province_id": str(user.default_province_id) if user.default_province_id else None,
             "is_verified_contact": user.is_verified_contact,
+            "is_phone_verified": user.is_phone_verified,
             "joined_at": user.created_at.isoformat(),
             "active_listings_count": active_count,
             "sold_listings_count": sold_count,

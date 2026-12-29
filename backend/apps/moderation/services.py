@@ -200,6 +200,13 @@ class ModerationService:
                 listing=listing,
                 reason=f"Auto-hidden after {open_reporter_count} unique reports.",
             )
+            from apps.promotions.services import BoostService
+
+            BoostService.revoke_active_boosts_for_listing(
+                listing_id=listing.id,
+                reason=f"Auto-revoked after {open_reporter_count} unique reports.",
+                ip_hash=ip_hash,
+            )
             auto_hidden = True
             get_admin_alert_adapter().notify(
                 "Listing Auto-Hidden",
@@ -247,19 +254,34 @@ class ModerationService:
                 status=Report.Status.REVIEWED, reviewed_by=actor, reviewed_at=now
             )
         elif action == "hide":
+            from apps.promotions.services import BoostService
+
             ListingLifecycleService.hide_by_moderator(listing=listing, actor=actor, reason=reason, ip_hash=ip_hash)
+            BoostService.revoke_active_boosts_for_listing(
+                listing_id=listing.id, actor=actor, reason=reason or "Hidden by moderator", ip_hash=ip_hash
+            )
             Report.objects.filter(listing=listing, status=Report.Status.OPEN).update(
                 status=Report.Status.REVIEWED, reviewed_by=actor, reviewed_at=now
             )
         elif action == "remove":
+            from apps.promotions.services import BoostService
+
             ListingLifecycleService.remove_by_moderator(listing=listing, actor=actor, reason=reason, ip_hash=ip_hash)
+            BoostService.revoke_active_boosts_for_listing(
+                listing_id=listing.id, actor=actor, reason=reason or "Removed by moderator", ip_hash=ip_hash
+            )
             Report.objects.filter(listing=listing, status=Report.Status.OPEN).update(
                 status=Report.Status.REVIEWED, reviewed_by=actor, reviewed_at=now
             )
         elif action == "suspend_seller":
+            from apps.promotions.services import BoostService
+
             seller = listing.seller
             AuthService.suspend_user(actor=actor, target_user=seller, reason=reason, ip_hash=ip_hash)
             ListingLifecycleService.remove_by_moderator(listing=listing, actor=actor, reason=reason, ip_hash=ip_hash)
+            BoostService.revoke_active_boosts_for_listing(
+                listing_id=listing.id, actor=actor, reason=reason or "Seller suspended", ip_hash=ip_hash
+            )
             if block_seller_contacts:
                 if seller.phone_e164:
                     BlocklistService.add_block(

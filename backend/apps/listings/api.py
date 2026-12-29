@@ -16,7 +16,7 @@ from apps.search.adapters import SearchQuery, get_search_adapter
 
 from .models import Category, Favorite, Listing, Location
 from .serializers import serialize_category, serialize_listing_card, serialize_listing_detail, serialize_location
-from .services import ContactRevealService, FavoriteService, ListingLifecycleService, ViewCountService
+from .services import ContactRevealService, FavoriteService, ListingLifecycleService, SavedSearchService, ViewCountService
 
 router = Router()
 
@@ -320,3 +320,26 @@ def add_favorite(request, listing_id: UUID):
 def remove_favorite(request, listing_id: UUID):
     FavoriteService.remove(user=request.auth, listing_id=listing_id)
     return {"favorited": False}
+
+
+class SavedSearchIn(Schema):
+    name: str
+    query_params: dict = {}
+
+
+@router.get("/me/saved-searches/", auth=AuthBearer())
+def list_saved_searches(request):
+    items = SavedSearchService.list_for_user(request.auth)
+    return {"items": [SavedSearchService.serialize(s) for s in items]}
+
+
+@router.post("/me/saved-searches/", auth=AuthBearer())
+def create_saved_search(request, payload: SavedSearchIn):
+    obj = SavedSearchService.create(user=request.auth, name=payload.name, query_params=payload.query_params)
+    return JsonResponse(SavedSearchService.serialize(obj), status=201)
+
+
+@router.delete("/me/saved-searches/{search_id}", auth=AuthBearer())
+def delete_saved_search(request, search_id: UUID):
+    SavedSearchService.delete(user=request.auth, search_id=search_id)
+    return {"deleted": True}

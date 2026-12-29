@@ -8,13 +8,20 @@ import {
   Plus,
   RefreshCw,
   Trash2,
+  Zap,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BoostModal } from "@/components/listings/BoostModal";
 import { ListingCard } from "@/components/listings/ListingCard";
 import { ListingGridSkeleton } from "@/components/listings/ListingSkeleton";
 import { ApiClientError, bffFetch } from "@/lib/api/client";
-import type { ListingCardItem, ListingStatus } from "@/lib/api/types";
+import type {
+  BoostOrderItem,
+  ListingCardItem,
+  ListingStatus,
+} from "@/lib/api/types";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import { cn } from "@/lib/utils";
 
@@ -34,9 +41,20 @@ export default function MyListingsPage() {
   const [unauth, setUnauth] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [boostTarget, setBoostTarget] = useState<ListingCardItem | null>(null);
+  const [boostOrders, setBoostOrders] = useState<BoostOrderItem[]>([]);
   const requestSeqRef = useRef(0);
   const activeTabRef = useRef<ListingStatus>(tab);
   activeTabRef.current = tab;
+
+  const loadBoosts = useCallback(async () => {
+    try {
+      const data = await bffFetch<{ items: BoostOrderItem[] }>("me/boosts");
+      setBoostOrders(data.items || []);
+    } catch {
+      // Non-critical secondary list
+    }
+  }, []);
 
   const load = useCallback(async (status: ListingStatus) => {
     const seq = ++requestSeqRef.current;
@@ -68,6 +86,10 @@ export default function MyListingsPage() {
   useEffect(() => {
     void load(tab);
   }, [tab, load]);
+
+  useEffect(() => {
+    void loadBoosts();
+  }, [loadBoosts]);
 
   async function doAction(id: string, action: "mark-sold" | "renew" | "delete") {
     if (action === "delete" && !window.confirm(t.listing.confirmDelete)) {
@@ -162,6 +184,17 @@ export default function MyListingsPage() {
                 {item.status === "active" && (
                   <Button
                     type="button"
+                    variant="cta"
+                    size="sm"
+                    onClick={() => setBoostTarget(item)}
+                  >
+                    <Zap className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t.boost.buttonLabel}</span>
+                  </Button>
+                )}
+                {item.status === "active" && (
+                  <Button
+                    type="button"
                     variant="secondary"
                     size="sm"
                     disabled={busyId === item.id}
@@ -199,6 +232,65 @@ export default function MyListingsPage() {
           ))}
         </div>
       )}
+
+      {boostOrders.length > 0 && (
+        <section className="rounded-card border border-border bg-card p-4 sm:p-5 shadow-card space-y-3">
+          <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
+            <Zap className="h-4 w-4 text-cta" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t.boost.myBoostsTitle}</span>
+          </h2>
+          <div className="divide-y divide-border">
+            {boostOrders.map((order) => {
+              const badgeVariant =
+                order.status === "approved"
+                  ? "verified"
+                  : order.status === "pending"
+                  ? "warning"
+                  : order.status === "rejected" || order.status === "revoked"
+                  ? "destructive"
+                  : "muted";
+              const statusLabel =
+                order.status === "approved"
+                  ? t.boost.statusApproved
+                  : order.status === "pending"
+                  ? t.boost.statusPending
+                  : order.status === "rejected"
+                  ? t.boost.statusRejected
+                  : order.status === "revoked"
+                  ? t.boost.statusRevoked
+                  : t.boost.statusExpired;
+              return (
+                <div
+                  key={order.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {order.listing_title || order.listing_id}
+                    </p>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {order.reference_code} • ${order.amount_usd} • {order.package_type}
+                    </p>
+                  </div>
+                  <Badge variant={badgeVariant}>{statusLabel}</Badge>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <BoostModal
+        listingId={boostTarget?.id || null}
+        listingTitle={boostTarget?.title || ""}
+        open={Boolean(boostTarget)}
+        onOpenChange={(open) => {
+          if (!open) setBoostTarget(null);
+        }}
+        onSubmitted={(order) => {
+          setBoostOrders((prev) => [order, ...prev]);
+        }}
+      />
     </div>
   );
 }

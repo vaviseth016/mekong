@@ -78,6 +78,7 @@ INSTALLED_APPS = [
     "apps.media.apps.MediaConfig",
     "apps.listings.apps.ListingsConfig",
     "apps.search.apps.SearchConfig",
+    "apps.promotions.apps.PromotionsConfig",
 ]
 
 MIDDLEWARE = [
@@ -177,6 +178,9 @@ ORPHAN_MEDIA_MAX_AGE_HOURS = 24
 NEW_USER_QUOTA_DAYS = 7
 NEW_USER_DAILY_QUOTA = 3
 REGULAR_USER_DAILY_QUOTA = 10
+VERIFIED_PHONE_DAILY_QUOTA = 25
+SAVED_SEARCH_LIMIT_MEMBER = 5
+SAVED_SEARCH_LIMIT_VERIFIED = 15
 
 # Auth / JWT / Cookie settings (A-01, G-05)
 JWT_ALGORITHM = "HS256"
@@ -210,8 +214,16 @@ FRONTEND_BASE_URL = os.environ.get("NEXT_PUBLIC_SITE_URL", "http://localhost:300
 
 ADMIN_ALERT_BACKEND = os.environ.get("ADMIN_ALERT_BACKEND", "console").lower()
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_BOT_USERNAME = os.environ.get("TELEGRAM_BOT_USERNAME", "").lstrip("@")
+TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
 ADMIN_TELEGRAM_CHAT_ID = os.environ.get("ADMIN_TELEGRAM_CHAT_ID", "")
 TELEGRAM_AUTH_MAX_AGE_SECONDS = 300
+
+# Wave 2A: Maintenance cron & KHQR Boost metadata
+MAINTENANCE_CRON_SECRET = os.environ.get("MAINTENANCE_CRON_SECRET", "")
+KHQR_MERCHANT_NAME = os.environ.get("KHQR_MERCHANT_NAME", "Mekong Marketplace")
+KHQR_ACCOUNT_HINT = os.environ.get("KHQR_ACCOUNT_HINT", "ABA / Bakong KHQR")
+KHQR_IMAGE_URL = os.environ.get("KHQR_IMAGE_URL", "")
 
 # Security Headers Middleware Config
 CONTENT_SECURITY_POLICY = os.environ.get(
