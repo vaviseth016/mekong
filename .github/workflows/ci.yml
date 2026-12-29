@@ -1,0 +1,98 @@
+name: Mekong CI (PostgreSQL 16 + Redis 7 Parity)
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  backend:
+    name: Backend Tests (PostgreSQL 16 + Redis 7)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: mekong_test
+          POSTGRES_USER: mekong
+          POSTGRES_PASSWORD: mekong_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mekong -d mekong_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_SECRET_KEY: ci-only-secret-key-not-used-in-production-0123456789abcdef
+      DEBUG: "false"
+      ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DATABASE_URL: postgres://mekong:mekong_ci_password@localhost:5432/mekong_test
+      REDIS_URL: redis://localhost:6379/0
+      STORAGE_BACKEND: local
+      EMAIL_BACKEND: console
+      CAPTCHA_BACKEND: noop
+      ADMIN_ALERT_BACKEND: console
+      SECURE_SSL_REDIRECT: "false"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt
+
+      - name: System checks & migrations
+        run: |
+          python manage.py check
+          python manage.py migrate --noinput
+          python manage.py seed_reference
+
+      - name: Run pytest suite
+        run: pytest -v
+
+  frontend:
+    name: Frontend Typecheck & Build
+    runs-on: ubuntu-latest
+    if: hashFiles('frontend/package.json') != ''
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & build
+        run: |
+          npm run typecheck
+          npm run build

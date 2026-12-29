@@ -1,0 +1,196 @@
+"""SearchAdapter Protocol + ORM DatabaseSearchAdapter with Keyset/Seek Cursor Pagination."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from typing import Protocol
+from uuid import UUID
+
+from django.conf import settings
+from django.db.models import Q
+
+from apps.common.text import normalize_khmer_text
+from apps.common.value_objects import Money, PaginationCursor
+from apps.listings.hierarchy import get_category_descendants, get_location_descendants
+from apps.listings.models import Category, Listing, Location
+
+
+@dataclass(frozen=True)
+class SearchQuery:
+    q: str = ""
+    category_slug_or_id: str | None = None
+    location_slug_or_id: str | None = None
+    min_price: str | None = None
+    max_price: str | None = None
+    currency: str = "USD"
+    condition: str | None = None
+    price_type: str | None = None
+    seller_id: str | None = None
+    sort: str = "newest"
+    cursor: str | None = None
+    limit: int = 20
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    items: list[Listing]
+    next_cursor: str | None
+    has_more: bool
+    total_count: int = 0
+
+
+class SearchAdapter(Protocol):
+    def search(self, query: SearchQuery) -> SearchResult: ...
+
+
+def _resolve_category_id(slug_or_id: str) -> str | None:
+    try:
+        uid = UUID(slug_or_id)
+        if Category.objects.filter(id=uid).exists():
+            return str(uid)
+    except ValueError:
+        pass
+    cat = Category.objects.filter(slug=slug_or_id).values_list("id", flat=True).first()
+    return str(cat) if cat else None
+
+
+def _resolve_location_id(slug_or_id: str) -> str | None:
+    try:
+        uid = UUID(slug_or_id)
+        if Location.objects.filter(id=uid).exists():
+            return str(uid)
+    except ValueError:
+        pass
+    loc = Location.objects.filter(slug=slug_or_id).values_list("id", flat=True).first()
+    return str(loc) if loc else None
+
+
+class DatabaseSearchAdapter:
+    """Portable ORM SearchAdapter with O(log N + K) keyset cursor pagination (never OFFSET)."""
+
+    MAX_LIMIT = 40
+
+    def search(self, query: SearchQuery) -> SearchResult:
+        limit = max(1, min(int(query.limit or 20), self.MAX_LIMIT))
+        sort_mode = query.sort if query.sort in ("newest", "price_asc", "price_desc") else "newest"
+
+        qs = (
+            Listing.objects.filter(status=Listing.Status.ACTIVE)
+            .select_related("category", "location", "seller")
+            .prefetch_related("images")
+        )
+
+        # Normalized Khmer + English keyword search over search_text, category & location (A-05, G-03)
+        norm_q = normalize_khmer_text(query.q)[:100].lower()
+        if norm_q:
+            for token in norm_q.split():
+                qs = qs.filter(
+                    Q(search_text__icontains=token)
+                    | Q(category__name_km__icontains=token)
+                    | Q(category__name_en__icontains=token)
+                    | Q(location__name_km__icontains=token)
+                    | Q(location__name_en__icontains=token)
+                    | Q(location__parent__name_km__icontains=token)
+                    | Q(location__parent__name_en__icontains=token)
+                )
+
+        # O(1) cached subtree filtering for categories and Cambodia locations
+        if query.category_slug_or_id:
+            cat_id = _resolve_category_id(query.category_slug_or_id)
+            if not cat_id:
+                return SearchResult(items=[], next_cursor=None, has_more=False)
+            qs = qs.filter(category_id__in=get_category_descendants(cat_id))
+
+        if query.location_slug_or_id:
+            loc_id = _resolve_location_id(query.location_slug_or_id)
+            if not loc_id:
+                return SearchResult(items=[], next_cursor=None, has_more=False)
+            qs = qs.filter(location_id__in=get_location_descendants(loc_id))
+
+        if query.seller_id:
+            qs = qs.filter(seller_id=query.seller_id)
+
+        if query.condition and query.condition in Listing.Condition.values:
+            qs = qs.filter(condition=query.condition)
+
+        if query.price_type and query.price_type in Listing.PriceType.values:
+            qs = qs.filter(price_type=query.price_type)
+
+        # Multi-currency normalized price filtering (A-02) with Khmer digit folding & safe parsing
+        if query.min_price is not None and str(query.min_price).strip() != "":
+            norm_min = normalize_khmer_text(str(query.min_price)).replace(",", "")
+            try:
+                min_usd = Money.parse(norm_min, query.currency).to_usd()
+                qs = qs.filter(price_normalized_usd__gte=min_usd)
+            except Exception:
+                pass
+        if query.max_price is not None and str(query.max_price).strip() != "":
+            norm_max = normalize_khmer_text(str(query.max_price)).replace(",", "")
+            try:
+                max_usd = Money.parse(norm_max, query.currency).to_usd()
+                qs = qs.filter(price_normalized_usd__lte=max_usd)
+            except Exception:
+                pass
+
+        total_count = qs.count()
+
+        # Keyset / Seek cursor filtering
+        if query.cursor:
+            cur = PaginationCursor.decode(query.cursor)
+            if cur.sort_mode == sort_mode:
+                cur_id = UUID(cur.item_id)
+                if sort_mode == "newest":
+                    cur_dt = datetime.fromisoformat(cur.sort_value)
+                    qs = qs.filter(Q(published_at__lt=cur_dt) | Q(published_at=cur_dt, id__lt=cur_id))
+                elif sort_mode == "price_asc":
+                    cur_price = Decimal(cur.sort_value)
+                    qs = qs.filter(Q(price_normalized_usd__gt=cur_price) | Q(price_normalized_usd=cur_price, id__lt=cur_id))
+                elif sort_mode == "price_desc":
+                    cur_price = Decimal(cur.sort_value)
+                    qs = qs.filter(Q(price_normalized_usd__lt=cur_price) | Q(price_normalized_usd=cur_price, id__lt=cur_id))
+
+        if sort_mode == "price_asc":
+            qs = qs.order_by("price_normalized_usd", "-id")
+        elif sort_mode == "price_desc":
+            qs = qs.order_by("-price_normalized_usd", "-id")
+        else:
+            qs = qs.order_by("-published_at", "-id")
+
+        rows = list(qs[: limit + 1])
+        has_more = len(rows) > limit
+        items = rows[:limit]
+        next_cursor = None
+        if has_more and items:
+            last = items[-1]
+            sort_val = (
+                (last.published_at.isoformat() if last.published_at else "")
+                if sort_mode == "newest"
+                else str(last.price_normalized_usd)
+            )
+            next_cursor = PaginationCursor(
+                sort_mode=sort_mode,
+                sort_value=sort_val,
+                item_id=str(last.id),
+            ).encode()
+
+        return SearchResult(
+            items=items,
+            next_cursor=next_cursor,
+            has_more=has_more,
+            total_count=total_count,
+        )
+
+
+class MeilisearchAdapter:
+    """Phase 2 adapter slot for typo-tolerant Khmer word-segmented search."""
+
+    def search(self, query: SearchQuery) -> SearchResult:
+        raise NotImplementedError("MeilisearchAdapter will be enabled in Phase 2.")
+
+
+def get_search_adapter() -> SearchAdapter:
+    if getattr(settings, "SEARCH_BACKEND", "database") == "meilisearch":
+        return MeilisearchAdapter()
+    return DatabaseSearchAdapter()

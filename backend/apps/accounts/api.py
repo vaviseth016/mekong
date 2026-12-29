@@ -1,0 +1,253 @@
+"""Accounts & Auth API router (/api/v1/auth/*, /api/v1/users/me, /api/v1/sellers/{id})."""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from django.conf import settings
+from django.http import JsonResponse
+from ninja import Router, Schema
+
+from apps.common.security import get_trusted_client_ip, hash_ip
+
+from .auth import AuthBearer
+from .models import User
+from .services import AuthService
+
+router = Router()
+
+
+def _serialize_private_user(user: User) -> dict:
+    return {
+        "id": str(user.id),
+        "email": user.email,
+        "telegram_id": user.telegram_id,
+        "role": user.role,
+        "display_name": user.display_name,
+        "avatar_url": user.avatar_url,
+        "phone_e164": user.phone_e164,
+        "telegram_username": user.telegram_username,
+        "default_province_id": str(user.default_province_id) if user.default_province_id else None,
+        "is_identity_verified": user.is_identity_verified,
+        "is_verified_contact": user.is_verified_contact,
+        "email_verified_at": user.email_verified_at.isoformat() if user.email_verified_at else None,
+        "status": user.status,
+        "created_at": user.created_at.isoformat(),
+    }
+
+
+def _session_response(session: dict, status: int = 200) -> JsonResponse:
+    body = {
+        "access_token": session["access_token"],
+        "refresh_token": session["refresh_token"],
+        "token_type": session["token_type"],
+        "expires_in": session["expires_in"],
+        "user": _serialize_private_user(session["user"]),
+    }
+    resp = JsonResponse(body, status=status)
+    resp.set_cookie(
+        settings.AUTH_ACCESS_COOKIE_NAME,
+        session["access_token"],
+        max_age=session["expires_in"],
+        httponly=True,
+        secure=settings.AUTH_COOKIE_SECURE,
+        samesite=settings.AUTH_COOKIE_SAMESITE,
+        path="/",
+    )
+    resp.set_cookie(
+        settings.AUTH_REFRESH_COOKIE_NAME,
+        session["refresh_token"],
+        max_age=int(settings.JWT_REFRESH_TTL_DAYS) * 86400,
+        httponly=True,
+        secure=settings.AUTH_COOKIE_SECURE,
+        samesite=settings.AUTH_COOKIE_SAMESITE,
+        path="/",
+    )
+    return resp
+
+
+class RegisterIn(Schema):
+    email: str
+    password: str
+    display_name: str
+    accept_tos: bool
+    phone: str | None = None
+    telegram: str | None = None
+    captcha_token: str | None = None
+
+
+class VerifyEmailIn(Schema):
+    token: str
+
+
+class EmailIn(Schema):
+    email: str
+
+
+class ResetPasswordIn(Schema):
+    token: str
+    new_password: str
+
+
+class LoginIn(Schema):
+    email: str
+    password: str
+
+
+class TelegramLoginIn(Schema):
+    id: int
+    first_name: str = ""
+    last_name: str = ""
+    username: str = ""
+    photo_url: str = ""
+    auth_date: int
+    hash: str
+    accept_tos: bool = True
+
+
+class RefreshIn(Schema):
+    refresh_token: str | None = None
+
+
+class UpdateProfileIn(Schema):
+    display_name: str | None = None
+    phone: str | None = None
+    telegram: str | None = None
+    default_province_id: UUID | None = None
+
+
+class DeleteAccountIn(Schema):
+    confirmation: str
+
+
+@router.post("/auth/register")
+def register(request, payload: RegisterIn):
+    client_ip = get_trusted_client_ip(request)
+    user, _raw_token = AuthService.register(
+        email=payload.email,
+        password=payload.password,
+        display_name=payload.display_name,
+        accept_tos=payload.accept_tos,
+        phone=payload.phone,
+        telegram=payload.telegram,
+        captcha_token=payload.captcha_token,
+        client_ip=client_ip,
+        ip_hash=hash_ip(client_ip),
+    )
+    return JsonResponse(
+        {
+            "user": _serialize_private_user(user),
+            "verification_required": True,
+            "message": "Account created. Please verify your email before publishing listings.",
+        },
+        status=201,
+    )
+
+
+@router.post("/auth/verify-email")
+def verify_email(request, payload: VerifyEmailIn):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    user = AuthService.verify_email(payload.token, ip_hash=ip_hash)
+    return {"verified": True, "user": _serialize_private_user(user)}
+
+
+@router.post("/auth/resend-verification")
+def resend_verification(request, payload: EmailIn):
+    AuthService.resend_verification(payload.email, client_ip=get_trusted_client_ip(request))
+    return {"sent": True}
+
+
+@router.post("/auth/forgot-password")
+def forgot_password(request, payload: EmailIn):
+    AuthService.forgot_password(payload.email, client_ip=get_trusted_client_ip(request))
+    return {"message": "If an account exists for that email, a reset link has been sent."}
+
+
+@router.post("/auth/reset-password")
+def reset_password(request, payload: ResetPasswordIn):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    AuthService.reset_password(payload.token, payload.new_password, ip_hash=ip_hash)
+    return {"reset": True}
+
+
+@router.post("/auth/login")
+def login(request, payload: LoginIn):
+    client_ip = get_trusted_client_ip(request)
+    session = AuthService.login(
+        email=payload.email,
+        password=payload.password,
+        client_ip=client_ip,
+        ip_hash=hash_ip(client_ip),
+    )
+    return _session_response(session)
+
+
+@router.post("/auth/telegram")
+def telegram_login(request, payload: TelegramLoginIn):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    data = payload.model_dump(exclude={"accept_tos"})
+    session = AuthService.telegram_login(payload=data, accept_tos=payload.accept_tos, ip_hash=ip_hash)
+    return _session_response(session)
+
+
+@router.post("/auth/refresh")
+def refresh(request):
+    import json
+
+    body_token = None
+    if request.body:
+        try:
+            data = json.loads(request.body.decode("utf-8"))
+            if isinstance(data, dict):
+                body_token = data.get("refresh_token")
+        except (ValueError, UnicodeDecodeError):
+            pass
+    raw_token = body_token or request.COOKIES.get(settings.AUTH_REFRESH_COOKIE_NAME)
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    session = AuthService.refresh(raw_token or "", ip_hash=ip_hash)
+    return _session_response(session)
+
+
+@router.post("/auth/logout", auth=AuthBearer())
+def logout(request):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    raw_refresh = request.COOKIES.get(settings.AUTH_REFRESH_COOKIE_NAME)
+    AuthService.logout(request.auth, raw_refresh, ip_hash=ip_hash)
+    resp = JsonResponse({"logged_out": True})
+    resp.delete_cookie(settings.AUTH_ACCESS_COOKIE_NAME, path="/")
+    resp.delete_cookie(settings.AUTH_REFRESH_COOKIE_NAME, path="/")
+    return resp
+
+
+@router.get("/users/me", auth=AuthBearer())
+def get_me(request):
+    return _serialize_private_user(request.auth)
+
+
+@router.patch("/users/me", auth=AuthBearer())
+def update_me(request, payload: UpdateProfileIn):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    user = AuthService.update_profile(
+        user=request.auth,
+        display_name=payload.display_name,
+        phone=payload.phone,
+        telegram=payload.telegram,
+        default_province_id=payload.default_province_id,
+        ip_hash=ip_hash,
+    )
+    return _serialize_private_user(user)
+
+
+@router.delete("/users/me", auth=AuthBearer())
+def delete_me(request, payload: DeleteAccountIn):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    AuthService.delete_own_account(user=request.auth, confirmation=payload.confirmation, ip_hash=ip_hash)
+    resp = JsonResponse({"deleted": True})
+    resp.delete_cookie(settings.AUTH_ACCESS_COOKIE_NAME, path="/")
+    resp.delete_cookie(settings.AUTH_REFRESH_COOKIE_NAME, path="/")
+    return resp
+
+
+@router.get("/sellers/{seller_id}")
+def get_seller_profile(request, seller_id: UUID):
+    return AuthService.get_public_seller_profile(seller_id)

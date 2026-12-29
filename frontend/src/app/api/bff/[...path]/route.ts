@@ -1,0 +1,107 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  ACCESS_COOKIE,
+  API_V1_BASE,
+  REFRESH_COOKIE,
+  applySessionCookies,
+  clearSessionCookies,
+  safeParseJson,
+} from "@/lib/api/bff";
+
+async function proxyRequest(
+  req: NextRequest,
+  context: { params: Promise<{ path: string[] }> }
+) {
+  const { path } = await context.params;
+  const joinedPath = path.map(encodeURIComponent).join("/");
+  // Preserve trailing slash for Django Ninja endpoints that require it
+  const needsTrailingSlash =
+    joinedPath === "listings" ||
+    joinedPath === "categories" ||
+    joinedPath === "locations" ||
+    joinedPath === "me/listings" ||
+    joinedPath === "me/favorites";
+  const targetUrl = `${API_V1_BASE}/${joinedPath}${needsTrailingSlash ? "/" : ""}${req.nextUrl.search}`;
+
+  const accessToken = req.cookies.get(ACCESS_COOKIE)?.value;
+  const refreshToken = req.cookies.get(REFRESH_COOKIE)?.value;
+  const contentType = req.headers.get("content-type") || "";
+  const isMultipart = contentType.toLowerCase().includes("multipart/form-data");
+  const isBodyMethod = !["GET", "HEAD"].includes(req.method.toUpperCase());
+
+  // Buffer request body so we can retry once if access token expires
+  let rawBody: ArrayBuffer | null = null;
+  if (isBodyMethod) {
+    rawBody = await req.arrayBuffer();
+  }
+
+  const doFetch = (token?: string) => {
+    const headers = new Headers();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (isBodyMethod && contentType) {
+      headers.set("Content-Type", contentType);
+    }
+    return fetch(targetUrl, {
+      method: req.method,
+      headers,
+      body: isBodyMethod && rawBody ? (isMultipart ? rawBody : rawBody) : undefined,
+      cache: "no-store",
+    });
+  };
+
+  try {
+    let upstream = await doFetch(accessToken);
+    let refreshedTokens: {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+    } | null = null;
+    let shouldClearCookies = false;
+
+    if (upstream.status === 401 && refreshToken) {
+      const refreshRes = await fetch(`${API_V1_BASE}/auth/refresh`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: `${REFRESH_COOKIE}=${refreshToken}`,
+        },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+        cache: "no-store",
+      });
+      if (refreshRes.ok) {
+        const refreshData = await safeParseJson(refreshRes);
+        const newAccess = refreshData.access_token as string | undefined;
+        if (newAccess) {
+          refreshedTokens = {
+            access_token: newAccess,
+            refresh_token: refreshData.refresh_token as string | undefined,
+            expires_in: refreshData.expires_in as number | undefined,
+          };
+          upstream = await doFetch(newAccess);
+        }
+      } else {
+        shouldClearCookies = true;
+      }
+    }
+
+    const data = await safeParseJson(upstream);
+    const res = NextResponse.json(data, { status: upstream.status });
+    if (refreshedTokens) {
+      applySessionCookies(res, refreshedTokens);
+    } else if (shouldClearCookies) {
+      clearSessionCookies(res);
+    }
+    return res;
+  } catch {
+    return NextResponse.json(
+      { error: "Backend service unavailable", code: "UPSTREAM_UNAVAILABLE" },
+      { status: 503 }
+    );
+  }
+}
+
+export const GET = proxyRequest;
+export const POST = proxyRequest;
+export const PATCH = proxyRequest;
+export const PUT = proxyRequest;
+export const DELETE = proxyRequest;
