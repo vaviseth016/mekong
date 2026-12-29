@@ -54,6 +54,7 @@ export default async function SearchPage({
     new: t.search.conditionNew,
     like_new: t.search.conditionLikeNew,
     used: t.search.conditionUsed,
+    refurbished: t.search.conditionRefurbished,
     for_parts: t.search.conditionForParts,
   };
   const priceTypeLabelMap: Record<string, string> = {
@@ -136,7 +137,7 @@ export default async function SearchPage({
             <Link
               key={f.key}
               href={buildUrl({ [f.key]: undefined })}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-chip bg-chip-bg px-3 py-1.5 text-xs font-semibold text-chip-fg hover:opacity-80"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-chip bg-chip-bg px-3.5 py-1.5 text-xs font-semibold text-chip-fg hover:opacity-80"
             >
               <span>{f.label}</span>
               <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
@@ -144,7 +145,7 @@ export default async function SearchPage({
           ))}
           <Link
             href="/search"
-            className="inline-flex min-h-[36px] items-center px-2 text-xs font-semibold text-primary hover:underline"
+            className="inline-flex min-h-[44px] items-center px-2 text-xs font-semibold text-primary hover:underline"
           >
             {t.search.resetFilters}
           </Link>
@@ -180,7 +181,7 @@ export default async function SearchPage({
               <Link
                 key={opt.key}
                 href={buildUrl({ sort: opt.key })}
-                className={`inline-flex min-h-[36px] items-center rounded-chip px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[44px] items-center rounded-chip px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                   sortMode === opt.key
                     ? "bg-primary text-primary-foreground"
                     : "border border-border bg-card text-foreground hover:bg-muted"

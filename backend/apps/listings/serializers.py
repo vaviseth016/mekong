@@ -81,7 +81,7 @@ def serialize_listing_card(listing: Listing, *, is_favorited: bool = False) -> d
 
 def serialize_listing_detail(listing: Listing, *, is_favorited: bool = False) -> dict:
     """Detailed listing payload with ZERO raw phone/Telegram PII (use reveal-contact endpoint)."""
-    images = [MediaService.serialize(img) for img in listing.images.order_by("sort_order", "created_at")]
+    images = [MediaService.serialize(img) for img in listing.images.all()]
     card = serialize_listing_card(listing, is_favorited=is_favorited)
     card.update(
         {

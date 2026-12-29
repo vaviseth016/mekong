@@ -105,6 +105,8 @@ export default async function ListingDetailPage({
       ? t.search.conditionNew
       : detail.condition === "like_new"
       ? t.search.conditionLikeNew
+      : detail.condition === "refurbished"
+      ? t.search.conditionRefurbished
       : detail.condition === "for_parts"
       ? t.search.conditionForParts
       : t.search.conditionUsed;

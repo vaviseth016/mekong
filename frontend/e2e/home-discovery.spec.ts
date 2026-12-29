@@ -92,7 +92,7 @@ test.describe("Home & Discovery", () => {
 
     await expect(page).toHaveURL(/\/search\?q=/);
     await expect(
-      page.getByRole("heading", { name: /Toyota Prius 2010/i })
+      page.getByRole("heading", { name: /Toyota Prius 2010/i }).first()
     ).toBeVisible();
 
     // Searching a second query on /search updates results immediately (no stale state)
@@ -100,7 +100,7 @@ test.describe("Home & Discovery", () => {
     await searchInput.press("Enter");
     await expect(page).toHaveURL(/\/search\?q=iPhone/i);
     await expect(
-      page.getByRole("heading", { name: /iPhone 15 Pro Max/i })
+      page.getByRole("heading", { name: /iPhone 15 Pro Max/i }).first()
     ).toBeVisible();
 
     // Empty results state

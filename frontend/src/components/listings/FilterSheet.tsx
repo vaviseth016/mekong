@@ -70,7 +70,21 @@ function FilterFormFields({
     current.sort,
   ]);
 
+  const orderedLocations: LocationItem[] = [];
   const provinces = locations.filter((l) => l.level === "province");
+  const districtsByParent = new Map<string, LocationItem[]>();
+  for (const loc of locations) {
+    if (loc.parent_id) {
+      const list = districtsByParent.get(loc.parent_id) || [];
+      list.push(loc);
+      districtsByParent.set(loc.parent_id, list);
+    }
+  }
+  for (const prov of provinces) {
+    orderedLocations.push(prov);
+    const children = districtsByParent.get(prov.id) || [];
+    for (const d of children) orderedLocations.push(d);
+  }
 
   function apply(e: FormEvent) {
     e.preventDefault();
@@ -140,9 +154,10 @@ function FilterFormFields({
           onChange={(e) => setLocation(e.target.value)}
         >
           <option value="">{t.header.allLocations}</option>
-          {provinces.map((p) => (
-            <option key={p.id} value={p.slug}>
-              {lang === "km" ? p.name_km : p.name_en}
+          {orderedLocations.map((loc) => (
+            <option key={loc.id} value={loc.slug}>
+              {loc.parent_id ? "— " : ""}
+              {lang === "km" ? loc.name_km : loc.name_en}
             </option>
           ))}
         </Select>
@@ -197,6 +212,7 @@ function FilterFormFields({
           <option value="new">{t.search.conditionNew}</option>
           <option value="like_new">{t.search.conditionLikeNew}</option>
           <option value="used">{t.search.conditionUsed}</option>
+          <option value="refurbished">{t.search.conditionRefurbished}</option>
           <option value="for_parts">{t.search.conditionForParts}</option>
         </Select>
       </div>

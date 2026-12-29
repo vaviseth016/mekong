@@ -285,3 +285,99 @@ def test_seed_bulk_and_clean_roundtrip(ref_data):
         assert User.objects.filter(email__endswith="@mekong-bulk.local").count() == 0
         assert Listing.all_objects.filter(seller__email__endswith="@mekong-bulk.local").count() == 0
         assert BlockedIdentifier.objects.filter(reason__startswith="[bulk-demo]").count() == 0
+
+
+@pytest.mark.django_db
+def test_listing_condition_like_new_and_for_parts_supported(make_user, ref_data):
+    seller = make_user("cond_seller@example.com", password="StrongPassword123!")
+    client = Client()
+    tok = client.post(
+        "/api/v1/auth/login",
+        data=json.dumps({"email": "cond_seller@example.com", "password": "StrongPassword123!"}),
+        content_type="application/json",
+    ).json()["access_token"]
+
+    res = client.post(
+        "/api/v1/listings/",
+        data=json.dumps(
+            {
+                "category_id": str(ref_data["cars"].id),
+                "location_id": str(ref_data["pp"].id),
+                "title": "Toyota Prius Like New",
+                "description": "Spotless condition",
+                "price_amount": "15500",
+                "currency": "USD",
+                "condition": "like_new",
+                "publish": True,
+            }
+        ),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {tok}",
+    )
+    assert res.status_code == 201
+    assert res.json()["condition"] == "like_new"
+
+    filt = client.get("/api/v1/listings/?condition=like_new")
+    assert filt.status_code == 200
+    assert any(item["title"] == "Toyota Prius Like New" for item in filt.json()["items"])
+
+
+@pytest.mark.django_db
+def test_enriched_search_text_and_saved_search_early_exit(make_user, ref_data):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from apps.accounts.models import User
+    from apps.listings.models import Listing, Location, SavedSearch
+    from apps.listings.services import ListingLifecycleService, SavedSearchService
+
+    seller = make_user("enrich_seller@example.com", password="StrongPassword123!")
+    watcher = User.objects.create_user(
+        email="watcher_b3@example.com",
+        password="StrongPassword123!",
+        display_name="Watcher",
+        telegram_id=880000123,
+        is_verified_contact=True,
+    )
+    pp = Location.objects.get(slug="pp-toul-kork") if Location.objects.filter(slug="pp-toul-kork").exists() else ref_data["pp"]
+    lst = ListingLifecycleService.create_listing(
+        seller=seller,
+        category_id=ref_data["cars"].id,
+        location_id=pp.id,
+        title="Mazda CX-5 2020",
+        description="Clean SUV",
+        price_amount="23000",
+        currency="USD",
+        publish=True,
+    )
+    # search_text now includes hierarchy names directly
+    assert pp.name_en.lower() in lst.search_text
+    if pp.parent_id and pp.parent:
+        assert pp.parent.name_km.lower() in lst.search_text
+        assert pp.parent.name_en.lower() in lst.search_text
+
+    # Single-column search matches parent province without JOIN OR clauses
+    client = Client()
+    q_res = client.get("/api/v1/listings/?q=" + (pp.parent.name_en if pp.parent_id and pp.parent else pp.name_en))
+    assert q_res.status_code == 200
+    assert any(item["id"] == str(lst.id) for item in q_res.json()["items"])
+
+    # SavedSearch dispatch early-exits when no newer listing exists (<= 2 SQL queries)
+    SavedSearch.objects.create(user=watcher, name="Mazda Watch", query_params={"q": "Mazda"})
+    with CaptureQueriesContext(connection) as ctx:
+        sent = SavedSearchService.dispatch_alerts()
+    assert sent == 0
+    assert len(ctx) <= 2
+
+    # When a matching newer listing is created, dispatch sends 1 alert
+    ListingLifecycleService.create_listing(
+        seller=seller,
+        category_id=ref_data["cars"].id,
+        location_id=pp.id,
+        title="Mazda 3 2022 Sedan",
+        description="Fresh arrival",
+        price_amount="19500",
+        currency="USD",
+        publish=True,
+    )
+    assert SavedSearchService.dispatch_alerts() == 1

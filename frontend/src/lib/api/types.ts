@@ -1,6 +1,6 @@
 export type Currency = "USD" | "KHR";
 export type PriceType = "fixed" | "negotiable" | "free";
-export type ListingCondition = "new" | "like_new" | "used" | "for_parts";
+export type ListingCondition = "new" | "like_new" | "used" | "refurbished" | "for_parts";
 export type ListingStatus = "draft" | "active" | "sold" | "expired" | "hidden" | "removed";
 
 export interface CategoryAttributeFieldSpec {
@@ -269,4 +269,18 @@ export interface AdminAuditLogItem {
   reason: string;
   metadata: Record<string, unknown>;
   created_at: string;
+}
+
+export interface PasskeyItem {
+  id: string;
+  device_name: string;
+  backed_up: boolean;
+  transports: string[];
+  created_at: string;
+  last_used_at: string | null;
+}
+
+export interface PasskeyOptionsResponse {
+  challenge_id: string;
+  options: Record<string, unknown>;
 }

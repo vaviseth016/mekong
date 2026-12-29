@@ -153,7 +153,15 @@ def suggest_listings(request, q: str = "", limit: int = 6):
         for c in cat_qs.order_by("sort_order", "name_en")[:4]
     ]
 
-    result = get_search_adapter().search(SearchQuery(q=norm_q, sort="newest", limit=clamped_limit))
+    result = get_search_adapter().search(
+        SearchQuery(
+            q=norm_q,
+            sort="newest",
+            limit=clamped_limit,
+            include_total_count=False,
+            include_featured=False,
+        )
+    )
     listing_items = []
     for item in result.items:
         card = serialize_listing_card(item)

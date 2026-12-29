@@ -34,6 +34,15 @@ from .validators import validate_category_attributes, validate_realistic_price
 _VIEW_DELTAS_KEY = "views:buffered:deltas"
 
 
+def _listing_search_extra_terms(category: Category, location: Location) -> list[str]:
+    terms = [category.name_km, category.name_en, location.name_km, location.name_en]
+    if category.parent_id and getattr(category, "parent", None):
+        terms.extend([category.parent.name_km, category.parent.name_en])
+    if location.parent_id and getattr(location, "parent", None):
+        terms.extend([location.parent.name_km, location.parent.name_en])
+    return terms
+
+
 def _root_category(category: Category) -> Category:
     cur = category
     seen: set[str] = set()
@@ -161,7 +170,7 @@ class ListingLifecycleService:
         category = Category.objects.select_related("parent").filter(id=category_id, is_active=True).first()
         if not category:
             raise NotFoundError("Category not found.")
-        location = Location.objects.filter(id=location_id).first()
+        location = Location.objects.select_related("parent").filter(id=location_id).first()
         if not location:
             raise NotFoundError("Location not found.")
 
@@ -200,7 +209,12 @@ class ListingLifecycleService:
             normalized_title=norm_title.lower(),
             slug=make_unicode_slug(norm_title),
             description=norm_desc,
-            search_text=build_search_text(norm_title, norm_desc, cleaned_attrs),
+            search_text=build_search_text(
+                norm_title,
+                norm_desc,
+                cleaned_attrs,
+                extra_terms=_listing_search_extra_terms(category, location),
+            ),
             price_amount=money.amount,
             currency=money.currency,
             price_normalized_usd=price_usd,
@@ -244,7 +258,12 @@ class ListingLifecycleService:
         ip_hash: str = "",
     ) -> Listing:
         """Anti-Bait-and-Switch PATCH enforcing full validation, root category lock & audit logging (G-02)."""
-        listing = Listing.objects.select_for_update().select_related("category__parent", "seller").filter(id=listing_id).first()
+        listing = (
+            Listing.objects.select_for_update()
+            .select_related("category__parent", "location__parent", "seller")
+            .filter(id=listing_id)
+            .first()
+        )
         if not listing:
             raise NotFoundError("Listing not found.")
         if listing.seller_id != owner.id:
@@ -271,7 +290,7 @@ class ListingLifecycleService:
 
         new_location = listing.location
         if "location_id" in data and data["location_id"] is not None:
-            cand_loc = Location.objects.filter(id=data["location_id"]).first()
+            cand_loc = Location.objects.select_related("parent").filter(id=data["location_id"]).first()
             if not cand_loc:
                 raise NotFoundError("Location not found.")
             new_location = cand_loc
@@ -322,7 +341,12 @@ class ListingLifecycleService:
         listing.normalized_title = new_title.lower()
         listing.slug = make_unicode_slug(new_title)
         listing.description = new_desc
-        listing.search_text = build_search_text(new_title, new_desc, new_attrs)
+        listing.search_text = build_search_text(
+            new_title,
+            new_desc,
+            new_attrs,
+            extra_terms=_listing_search_extra_terms(new_category, new_location),
+        )
         listing.price_amount = money.amount
         listing.currency = money.currency
         listing.price_normalized_usd = new_price_usd
@@ -629,20 +653,28 @@ class SavedSearchService:
         from apps.accounts.telegram_bot import TelegramBotNotifier
         from apps.search.adapters import SearchQuery, get_search_adapter
 
+        from django.db.models import Q
+
         now = timezone.now()
         throttle_cutoff = now - timedelta(hours=1)
-        candidates = (
+        candidates = list(
             SavedSearch.objects.select_related("user")
             .filter(is_active=True, user__telegram_id__isnull=False, user__status=User.Status.ACTIVE)
+            .filter(Q(last_notified_at__isnull=True) | Q(last_notified_at__lte=throttle_cutoff))
             .order_by("last_notified_at")[:100]
         )
+        if not candidates:
+            return 0
+        oldest_since = min((s.last_notified_at or s.created_at) for s in candidates)
+        if not Listing.objects.filter(status=Listing.Status.ACTIVE, published_at__gt=oldest_since).exists():
+            return 0
+
         adapter = get_search_adapter()
         base_url = getattr(settings, "FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
         sent = 0
         for saved in candidates:
-            if saved.last_notified_at and saved.last_notified_at > throttle_cutoff:
-                continue
             qp = saved.query_params or {}
+            since = saved.last_notified_at or saved.created_at
             res = adapter.search(
                 SearchQuery(
                     q=qp.get("q", ""),
@@ -653,10 +685,12 @@ class SavedSearchService:
                     condition=qp.get("condition"),
                     price_type=qp.get("price_type"),
                     sort="newest",
+                    published_after=since,
                     limit=5,
+                    include_total_count=False,
+                    include_featured=False,
                 )
             )
-            since = saved.last_notified_at or saved.created_at
             new_matches = [item for item in res.items if item.published_at and item.published_at > since]
             if not new_matches:
                 continue

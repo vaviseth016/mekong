@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ChangeEvent, FormEvent, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -46,6 +46,8 @@ interface PostListingWizardProps {
   existing?: ListingDetailItem;
 }
 
+const DRAFT_STORAGE_KEY = "mekong_sell_draft_v1";
+
 export function PostListingWizard({
   mode,
   categories,
@@ -55,6 +57,7 @@ export function PostListingWizard({
 }: PostListingWizardProps) {
   const { lang, t } = useI18n();
   const [step, setStep] = useState(mode === "edit" ? 2 : 1);
+  const draftHydratedRef = useRef(false);
 
   const [images, setImages] = useState<ListingImageItem[]>(
     existing?.images ?? []
@@ -102,6 +105,75 @@ export function PostListingWizard({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [published, setPublished] = useState<ListingDetailItem | null>(null);
+
+  // Restore draft from sessionStorage on create flow
+  useEffect(() => {
+    if (mode !== "create" || draftHydratedRef.current) return;
+    draftHydratedRef.current = true;
+    try {
+      const raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw) as Record<string, unknown>;
+      if (typeof d.categoryId === "string" && d.categoryId) setCategoryId(d.categoryId);
+      if (d.attributes && typeof d.attributes === "object") {
+        setAttributes(d.attributes as Record<string, string>);
+      }
+      if (typeof d.title === "string") setTitle(d.title);
+      if (typeof d.description === "string") setDescription(d.description);
+      if (typeof d.priceRaw === "string") setPriceRaw(d.priceRaw);
+      if (d.currency === "USD" || d.currency === "KHR") setCurrency(d.currency);
+      if (d.priceType === "fixed" || d.priceType === "negotiable" || d.priceType === "free") {
+        setPriceType(d.priceType);
+      }
+      if (
+        d.condition === "new" ||
+        d.condition === "like_new" ||
+        d.condition === "used" ||
+        d.condition === "refurbished" ||
+        d.condition === "for_parts"
+      ) {
+        setCondition(d.condition);
+      }
+      if (typeof d.locationId === "string" && d.locationId) setLocationId(d.locationId);
+    } catch {
+      // Restricted WebView or corrupted draft
+    }
+  }, [mode]);
+
+  // Auto-save draft fields in sessionStorage on create flow
+  useEffect(() => {
+    if (mode !== "create" || !draftHydratedRef.current || published) return;
+    try {
+      window.sessionStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          categoryId,
+          attributes,
+          title,
+          description,
+          priceRaw,
+          currency,
+          priceType,
+          condition,
+          locationId,
+        })
+      );
+    } catch {
+      // Ignore quota or WebView errors
+    }
+  }, [
+    mode,
+    published,
+    categoryId,
+    attributes,
+    title,
+    description,
+    priceRaw,
+    currency,
+    priceType,
+    condition,
+    locationId,
+  ]);
 
   const selectedCategory = useMemo(
     () => categories.find((c) => c.id === categoryId) ?? null,
@@ -186,6 +258,11 @@ export function PostListingWizard({
             variant="outline"
             className="flex-1"
             onClick={() => {
+              try {
+                window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+              } catch {
+                // Ignore
+              }
               setPublished(null);
               setStep(1);
               setImages([]);
@@ -267,12 +344,50 @@ export function PostListingWizard({
     return out;
   }
 
+  function validateStep(stepNum: number): string | null {
+    if (stepNum === 2 && !isCategoryLocked && !categoryId) {
+      return t.sell.categoryRequired;
+    }
+    if (stepNum === 3) {
+      if (title.trim().length < 3) {
+        return t.sell.titleRequired;
+      }
+      if (priceType !== "free") {
+        if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+          return t.sell.priceRequired;
+        }
+        if (khrBelowMin) {
+          return t.sell.khrMinWarning;
+        }
+      }
+    }
+    return null;
+  }
+
+  function handleNextStep() {
+    const err = validateStep(step);
+    if (err) {
+      setError(err);
+      return;
+    }
+    setError(null);
+    setStep((s) => Math.min(4, s + 1));
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
 
-    if (khrBelowMin) {
-      setError(t.sell.khrMinWarning);
+    const step2Err = validateStep(2);
+    if (step2Err) {
+      setStep(2);
+      setError(step2Err);
+      return;
+    }
+    const step3Err = validateStep(3);
+    if (step3Err) {
+      setStep(3);
+      setError(step3Err);
       return;
     }
     if (!allowPhone && !allowTelegram) {
@@ -314,6 +429,11 @@ export function PostListingWizard({
               }),
             });
 
+      try {
+        window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
       setPublished(result);
     } catch (err) {
       setError(
@@ -428,15 +548,15 @@ export function PostListingWizard({
                         {t.sell.coverPhoto}
                       </span>
                     )}
-                    <div className="flex items-center justify-between gap-1 p-1.5 bg-card">
+                    <div className="flex items-center justify-between gap-1 p-1 bg-card">
                       {idx > 0 ? (
                         <button
                           type="button"
                           onClick={() => makeCover(idx)}
                           aria-label={t.sell.setCover}
-                          className="inline-flex min-h-[36px] flex-1 items-center justify-center rounded text-xs font-semibold text-primary hover:bg-muted"
+                          className="inline-flex min-h-[44px] min-w-[44px] flex-1 items-center justify-center rounded text-xs font-semibold text-primary hover:bg-muted"
                         >
-                          <Star className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <Star className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                         </button>
                       ) : (
                         <span className="flex-1" />
@@ -445,7 +565,7 @@ export function PostListingWizard({
                         type="button"
                         onClick={() => removePhoto(img)}
                         aria-label={t.sell.removePhoto}
-                        className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded text-destructive hover:bg-muted"
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded text-destructive hover:bg-muted"
                       >
                         <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                       </button>
@@ -633,6 +753,7 @@ export function PostListingWizard({
                 <option value="new">{t.search.conditionNew}</option>
                 <option value="like_new">{t.search.conditionLikeNew}</option>
                 <option value="used">{t.search.conditionUsed}</option>
+                <option value="refurbished">{t.search.conditionRefurbished}</option>
                 <option value="for_parts">{t.search.conditionForParts}</option>
               </Select>
             </div>
@@ -730,10 +851,7 @@ export function PostListingWizard({
           )}
 
           {step < 4 ? (
-            <Button
-              type="button"
-              onClick={() => setStep((s) => Math.min(4, s + 1))}
-            >
+            <Button type="button" onClick={handleNextStep}>
               <span>{t.sell.next}</span>
               <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Button>

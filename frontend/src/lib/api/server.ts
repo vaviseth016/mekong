@@ -1,4 +1,5 @@
-import { cookies } from "next/headers";
+import { cookies, headers as nextHeaders } from "next/headers";
+import { cache } from "react";
 import { ACCESS_COOKIE, API_V1_BASE } from "./bff";
 import type {
   CategoryItem,
@@ -9,24 +10,30 @@ import type {
   PublicSellerProfile,
 } from "./types";
 
+async function resolveRequestAccessToken(): Promise<string | undefined> {
+  try {
+    const hdrs = await nextHeaders();
+    const refreshed = hdrs.get("x-mekong-access");
+    if (refreshed) return refreshed;
+    const store = await cookies();
+    return store.get(ACCESS_COOKIE)?.value;
+  } catch {
+    return undefined;
+  }
+}
+
 async function ssrFetch<T>(
   path: string,
   options: { revalidate?: number; auth?: boolean } = {}
 ): Promise<T | null> {
   const headers = new Headers();
   if (options.auth) {
-    const store = await cookies();
-    const token = store.get(ACCESS_COOKIE)?.value;
+    const token = await resolveRequestAccessToken();
     if (!token) return null;
     headers.set("Authorization", `Bearer ${token}`);
-  } else {
-    try {
-      const store = await cookies();
-      const token = store.get(ACCESS_COOKIE)?.value;
-      if (token) headers.set("Authorization", `Bearer ${token}`);
-    } catch {
-      // Static generation without request scope
-    }
+  } else if (typeof options.revalidate !== "number") {
+    const token = await resolveRequestAccessToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
   }
 
   try {
@@ -73,13 +80,13 @@ export async function fetchListingsSSR(
   return data ?? { items: [], next_cursor: null, has_more: false };
 }
 
-export async function fetchListingDetailSSR(
-  slugOrId: string
-): Promise<ListingDetailItem | null> {
-  return ssrFetch<ListingDetailItem>(
-    `listings/${encodeURIComponent(slugOrId)}`
-  );
-}
+export const fetchListingDetailSSR = cache(
+  async (slugOrId: string): Promise<ListingDetailItem | null> => {
+    return ssrFetch<ListingDetailItem>(
+      `listings/${encodeURIComponent(slugOrId)}`
+    );
+  }
+);
 
 export async function fetchSellerProfileSSR(
   sellerId: string
@@ -89,6 +96,8 @@ export async function fetchSellerProfileSSR(
   );
 }
 
-export async function fetchCurrentUserSSR(): Promise<PrivateUser | null> {
-  return ssrFetch<PrivateUser>("users/me", { auth: true });
-}
+export const fetchCurrentUserSSR = cache(
+  async (): Promise<PrivateUser | null> => {
+    return ssrFetch<PrivateUser>("users/me", { auth: true });
+  }
+);

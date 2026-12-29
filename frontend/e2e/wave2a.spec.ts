@@ -103,4 +103,16 @@ test.describe("Phase 2 Wave 2A features", () => {
     ]);
     expect(delRes.status()).toBe(200);
   });
+
+  test("silent SSR token refresh restores /admin when access cookie is missing", async ({
+    page,
+    context,
+  }) => {
+    await loginAsDemoSeller(page, "admin@mekong-demo.local", "AdminPass123!");
+    // Drop short-lived access cookie while keeping HttpOnly refresh cookie
+    await context.clearCookies({ name: "mekong_access" });
+    const adminRes = await page.goto("/admin", { waitUntil: "networkidle" });
+    expect(adminRes?.status()).toBe(200);
+    await expect(page.locator("main nav button")).toHaveCount(4);
+  });
 });

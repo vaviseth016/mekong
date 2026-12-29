@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { PasskeyLoginButton } from "@/components/auth/PasskeyLoginButton";
 import { TelegramLoginWidget } from "@/components/auth/TelegramLoginWidget";
 import { MekongLogo } from "@/components/brand/MekongLogo";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -51,7 +52,7 @@ export default function LoginPage() {
           <Input
             id="login-email"
             type="email"
-            autoComplete="email"
+            autoComplete="email webauthn"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -90,6 +91,8 @@ export default function LoginPage() {
           )}
           <span>{t.auth.loginSubmit}</span>
         </Button>
+
+        <PasskeyLoginButton email={email} />
 
         <TelegramLoginWidget />
       </form>

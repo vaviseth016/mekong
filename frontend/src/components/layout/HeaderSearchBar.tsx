@@ -69,6 +69,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
     listings: [],
   });
   const [loading, setLoading] = useState(false);
+  const [activeSuggestIdx, setActiveSuggestIdx] = useState(-1);
 
   const provinces = locations.filter((l) => l.level === "province");
 
@@ -96,6 +97,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
     const trimmed = query.trim();
     if (!open || !trimmed) {
       setSuggest({ categories: [], listings: [] });
+      setActiveSuggestIdx(-1);
       setLoading(false);
       return;
     }
@@ -113,6 +115,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
             categories: data.categories || [],
             listings: data.listings || [],
           });
+          setActiveSuggestIdx(-1);
         }
       } catch {
         // Aborted or transient network issue
@@ -197,7 +200,31 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
             setOpen(true);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") setOpen(false);
+            if (e.key === "Escape") {
+              setOpen(false);
+              setActiveSuggestIdx(-1);
+            } else if (e.key === "ArrowDown" && open && suggest.listings.length > 0) {
+              e.preventDefault();
+              setActiveSuggestIdx((i) =>
+                i < suggest.listings.length - 1 ? i + 1 : 0
+              );
+            } else if (e.key === "ArrowUp" && open && suggest.listings.length > 0) {
+              e.preventDefault();
+              setActiveSuggestIdx((i) =>
+                i > 0 ? i - 1 : suggest.listings.length - 1
+              );
+            } else if (
+              e.key === "Enter" &&
+              open &&
+              activeSuggestIdx >= 0 &&
+              suggest.listings[activeSuggestIdx]
+            ) {
+              e.preventDefault();
+              const picked = suggest.listings[activeSuggestIdx];
+              setOpen(false);
+              setActiveSuggestIdx(-1);
+              router.push(picked.canonical_path);
+            }
           }}
           placeholder={t.header.searchPlaceholder}
           aria-label={t.header.searchPlaceholder}
@@ -214,7 +241,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
               setSuggest({ categories: [], listings: [] });
             }}
             aria-label={t.search.clearSearch}
-            className="inline-flex min-h-[44px] min-w-[36px] items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-muted-foreground hover:text-foreground transition-colors shrink-0"
           >
             <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           </button>
@@ -261,7 +288,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
                           setQuery(term);
                           submitSearch(term);
                         }}
-                        className="inline-flex min-h-[36px] items-center rounded-chip bg-muted px-3 py-1 text-xs font-semibold text-foreground hover:bg-border transition-colors"
+                        className="inline-flex min-h-[44px] items-center rounded-chip bg-muted px-3.5 py-1.5 text-xs font-semibold text-foreground hover:bg-border transition-colors"
                       >
                         {term}
                       </button>
@@ -284,7 +311,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
                         setQuery(term);
                         submitSearch(term);
                       }}
-                      className="inline-flex min-h-[36px] items-center rounded-chip bg-chip-bg px-3 py-1 text-xs font-semibold text-chip-fg hover:opacity-85 transition-opacity"
+                      className="inline-flex min-h-[44px] items-center rounded-chip bg-chip-bg px-3.5 py-1.5 text-xs font-semibold text-chip-fg hover:opacity-85 transition-opacity"
                     >
                       {term}
                     </button>
@@ -317,7 +344,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
                       key={cat.id}
                       href={`/c/${cat.slug}`}
                       onClick={() => setOpen(false)}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-chip bg-chip-bg px-3 py-1 text-xs font-semibold text-chip-fg hover:opacity-85"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-chip bg-chip-bg px-3.5 py-1.5 text-xs font-semibold text-chip-fg hover:opacity-85"
                     >
                       <Tag className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                       <span>{lang === "km" ? cat.name_km : cat.name_en}</span>
@@ -328,7 +355,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
 
               {suggest.listings.length > 0 && (
                 <ul className="py-1">
-                  {suggest.listings.map((item) => {
+                  {suggest.listings.map((item, idx) => {
                     const price = formatPriceDisplay(
                       item.price_amount,
                       item.currency,
@@ -336,12 +363,18 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
                       item.price_type,
                       lang
                     );
+                    const isActive = idx === activeSuggestIdx;
                     return (
-                      <li key={item.id}>
+                      <li key={item.id} role="option" aria-selected={isActive}>
                         <Link
                           href={item.canonical_path}
-                          onClick={() => setOpen(false)}
-                          className="flex items-center gap-3 px-3 py-2 hover:bg-muted transition-colors"
+                          onClick={() => {
+                            setOpen(false);
+                            setActiveSuggestIdx(-1);
+                          }}
+                          className={`flex items-center gap-3 px-3 py-2 transition-colors ${
+                            isActive ? "bg-muted" : "hover:bg-muted"
+                          }`}
                         >
                           <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-btn bg-muted flex items-center justify-center">
                             {item.thumb_url ? (

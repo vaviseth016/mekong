@@ -142,3 +142,24 @@ class TelegramLinkToken(UUIDv7TimestampedModel):
 
     class Meta:
         db_table = "telegram_link_tokens"
+
+
+class PasskeyCredential(UUIDv7TimestampedModel):
+    """Stored W3C WebAuthn / FIDO2 public-key credential for passwordless Passkey login."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="passkeys")
+    credential_id = models.CharField(max_length=512, unique=True)
+    public_key = models.BinaryField()
+    sign_count = models.PositiveIntegerField(default=0)
+    transports = models.JSONField(default=list, blank=True)
+    aaguid = models.CharField(max_length=64, blank=True, default="")
+    device_name = models.CharField(max_length=80, blank=True, default="Passkey")
+    backed_up = models.BooleanField(default=False)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "passkey_credentials"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.device_name} ({self.user_id})"

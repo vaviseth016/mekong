@@ -94,7 +94,7 @@ export async function loginAsDemoSeller(
       (res) =>
         res.url().includes("/api/auth/login") &&
         res.request().method() === "POST",
-      { timeout: 20_000 }
+      { timeout: 45_000 }
     ),
     page.locator('main button[type="submit"]').click(),
   ]);

@@ -49,6 +49,7 @@
     "conditionNew": "ថ្មី",
     "conditionLikeNew": "ដូចថ្មី",
     "conditionUsed": "មួយទឹក",
+    "conditionRefurbished": "កែលម្អឡើងវិញ",
     "conditionForParts": "សម្រាប់គ្រឿងបន្លាស់",
     "noResultsTitle": "រកមិនឃើញទំនិញត្រូវនឹងការស្វែងរកទេ",
     "noResultsDesc": "សូមសាកល្បងកែប្រែពាក្យស្វែងរក ឬសម្អាតតម្រងខាងក្រោម",
@@ -100,7 +101,10 @@
     "renew": "បន្តអាយុ ៣០ ថ្ងៃ",
     "delete": "លុបទំនិញ",
     "confirmDelete": "តើអ្នកប្រាកដថាចង់លុបទំនិញនេះមែនទេ?",
-    "relatedListings": "ទំនិញស្រដៀងគ្នា"
+    "relatedListings": "ទំនិញស្រដៀងគ្នា",
+    "zoomImage": "ពង្រីករូបភាព",
+    "closeLightbox": "បិទរូបភាព",
+    "loadMoreError": "មិនអាចផ្ទុកទំនិញបន្ថែមបានទេ។ សូមសាកល្បងម្តងទៀត។"
   },
   "sell": {
     "pageTitle": "ដាក់លក់ទំនិញថ្មី",
@@ -132,6 +136,9 @@
     "priceTypeLabel": "ប្រភេទតម្លៃ",
     "conditionLabel": "ស្ថានភាពទំនិញ",
     "khrMinWarning": "តម្លៃជារៀលត្រូវមានយ៉ាងតិច 1,000 ៛ (តើអ្នកចង់ដាក់ជា USD មែនទេ?)",
+    "categoryRequired": "សូមជ្រើសរើសប្រភេទទំនិញជាមុនសិន។",
+    "titleRequired": "សូមបញ្ចូលចំណងជើងទំនិញយ៉ាងតិច 3 តួអក្សរ។",
+    "priceRequired": "សូមបញ្ចូលតម្លៃដែលធំជាង 0។",
     "locationLabel": "ទីតាំង",
     "allowPhoneLabel": "អនុញ្ញាតឱ្យទាក់ទងតាមទូរស័ព្ទ",
     "allowTelegramLabel": "អនុញ្ញាតឱ្យទាក់ទងតាម Telegram",
@@ -306,5 +313,28 @@
     "removeBlockBtn": "ដកចេញ",
     "slipPreview": "រូបបង្កាន់ដៃ",
     "refresh": "ផ្ទុកឡើងវិញ"
+  },
+  "passkey": {
+    "divider": "ឬ",
+    "loginButton": "ចូលដោយ Passkey (Face ID / Fingerprint)",
+    "loggingIn": "កំពុងផ្ទៀងផ្ទាត់ Passkey...",
+    "cancelled": "ការផ្ទៀងផ្ទាត់ Passkey ត្រូវបានបោះបង់។",
+    "loginFailed": "មិនអាចចូលដោយ Passkey បានទេ។ សូមសាកល្បងម្តងទៀត ឬប្រើអ៊ីមែល។",
+    "managerTitle": "Passkeys (ចូលរហ័សគ្មានពាក្យសម្ងាត់)",
+    "managerDesc": "ប្រើ Face ID, Touch ID, Fingerprint ឬ Windows Hello ដើម្បីចូលគណនី មេគង្គ បានលឿន និងការពារ phishing 100%។",
+    "deviceNameLabel": "ឈ្មោះឧបករណ៍ (ស្រេចចិត្ត)",
+    "deviceNamePlaceholder": "ឧ. iPhone Face ID, Laptop",
+    "addButton": "បន្ថែម Passkey",
+    "adding": "កំពុងបន្ថែម...",
+    "addedSuccess": "បានបន្ថែម Passkey ដោយជោគជ័យ!",
+    "deletedSuccess": "បានលុប Passkey រួចរាល់។",
+    "registerFailed": "មិនអាចបន្ថែម Passkey បានទេ។",
+    "empty": "អ្នកមិនទាន់បានបន្ថែម Passkey លើឧបករណ៍ណាមួយទេ។",
+    "syncedBadge": "Synced",
+    "createdLabel": "បានបង្កើត",
+    "lastUsedLabel": "ប្រើចុងក្រោយ",
+    "neverUsed": "មិនទាន់ប្រើ",
+    "deleteLabel": "លុប Passkey",
+    "unsupported": "Browser ឬ In-App WebView នេះមិនគាំទ្រ Passkey ទេ។ សូមបើកក្នុង Chrome / Safari ឬប្រើ Email / Telegram Login។"
   }
 }

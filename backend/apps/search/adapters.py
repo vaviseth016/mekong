@@ -33,6 +33,9 @@ class SearchQuery:
     sort: str = "newest"
     cursor: str | None = None
     limit: int = 20
+    include_total_count: bool = True
+    include_featured: bool = True
+    published_after: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -84,19 +87,15 @@ class DatabaseSearchAdapter:
             .prefetch_related("images")
         )
 
-        # Normalized Khmer + English keyword search over search_text, category & location (A-05, G-03)
+        # Single-column normalized Khmer + English search over enriched search_text
+        # (uses PostgreSQL pg_trgm GIN index when deployed on Postgres 16)
         norm_q = normalize_khmer_text(query.q)[:100].lower()
         if norm_q:
             for token in norm_q.split():
-                qs = qs.filter(
-                    Q(search_text__icontains=token)
-                    | Q(category__name_km__icontains=token)
-                    | Q(category__name_en__icontains=token)
-                    | Q(location__name_km__icontains=token)
-                    | Q(location__name_en__icontains=token)
-                    | Q(location__parent__name_km__icontains=token)
-                    | Q(location__parent__name_en__icontains=token)
-                )
+                qs = qs.filter(search_text__icontains=token)
+
+        if query.published_after is not None:
+            qs = qs.filter(published_at__gt=query.published_after)
 
         # O(1) cached subtree filtering for categories and Cambodia locations
         if query.category_slug_or_id:
@@ -136,11 +135,11 @@ class DatabaseSearchAdapter:
             except Exception:
                 pass
 
-        total_count = qs.count()
+        total_count = qs.count() if (query.include_total_count and not query.cursor) else 0
 
         # Wave 2A: Interleave active Featured listings on page 1 (strictly capped <= 20%)
         featured_items: list[Listing] = []
-        if sort_mode == "newest" and not query.cursor and not query.seller_id:
+        if query.include_featured and sort_mode == "newest" and not query.cursor and not query.seller_id:
             now = timezone.now()
             max_featured = max(1, math.floor(limit * 0.2))
             feat_tiers = ["home", "category"] if query.category_slug_or_id else ["home"]

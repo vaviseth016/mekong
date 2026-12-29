@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Loader2, SearchX } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ListingCard } from "./ListingCard";
 import type { ListingCardItem } from "@/lib/api/types";
@@ -29,17 +30,20 @@ export function ListingFeedClient({
   const [cursor, setCursor] = useState<string | null>(initialCursor);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Sync when SSR search/filter props change on client navigation
   useEffect(() => {
     setItems(initialItems);
     setCursor(initialCursor);
     setHasMore(initialHasMore);
+    setLoadError(null);
   }, [initialItems, initialCursor, initialHasMore]);
 
   async function loadMore() {
     if (!cursor || loading) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const qs = new URLSearchParams();
       for (const [k, v] of Object.entries(queryParams)) {
@@ -51,7 +55,7 @@ export function ListingFeedClient({
         items: ListingCardItem[];
         next_cursor: string | null;
         has_more: boolean;
-      }>(`listings/?${qs.toString()}`);
+      }>(`listings?${qs.toString()}`);
       setItems((prev) => {
         const seen = new Set(prev.map((i) => i.id));
         const next = (data.items || []).filter((i) => !seen.has(i.id));
@@ -60,7 +64,7 @@ export function ListingFeedClient({
       setCursor(data.next_cursor ?? null);
       setHasMore(Boolean(data.has_more));
     } catch {
-      // Keep current list intact on transient error
+      setLoadError(t.listing.loadMoreError);
     } finally {
       setLoading(false);
     }
@@ -86,7 +90,7 @@ export function ListingFeedClient({
             <Link
               key={term}
               href={`/search?q=${encodeURIComponent(term)}`}
-              className="inline-flex min-h-[36px] items-center rounded-chip bg-chip-bg px-3 py-1.5 text-xs font-semibold text-chip-fg hover:opacity-85"
+              className="inline-flex min-h-[44px] items-center rounded-chip bg-chip-bg px-3.5 py-1.5 text-xs font-semibold text-chip-fg hover:opacity-85"
             >
               {term}
             </Link>
@@ -108,7 +112,12 @@ export function ListingFeedClient({
       </div>
 
       {hasMore && cursor && (
-        <div className="flex justify-center pt-2">
+        <div className="flex flex-col items-center gap-3 pt-2">
+          {loadError && (
+            <Alert variant="destructive" className="max-w-md">
+              <AlertDescription className="text-center">{loadError}</AlertDescription>
+            </Alert>
+          )}
           <Button
             type="button"
             variant="outline"

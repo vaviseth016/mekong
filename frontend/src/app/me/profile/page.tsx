@@ -19,6 +19,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
+import { PasskeyManagerCard } from "@/components/auth/PasskeyManagerCard";
 import { ProfileSkeleton } from "@/components/listings/ListingSkeleton";
 import { ApiClientError, authPost, bffFetch } from "@/lib/api/client";
 import type {
@@ -450,6 +451,8 @@ export default function MyProfilePage() {
           </div>
         )}
       </section>
+
+      <PasskeyManagerCard />
 
       <section className="rounded-card border border-destructive/40 bg-card p-5 space-y-3">
         <h2 className="flex items-center gap-2 text-base font-bold text-destructive">

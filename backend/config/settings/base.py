@@ -219,6 +219,15 @@ TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
 ADMIN_TELEGRAM_CHAT_ID = os.environ.get("ADMIN_TELEGRAM_CHAT_ID", "")
 TELEGRAM_AUTH_MAX_AGE_SECONDS = 300
 
+# WebAuthn / Passkey (FIDO2) passwordless login settings
+WEBAUTHN_RP_NAME = os.environ.get("WEBAUTHN_RP_NAME", "Mekong (មេគង្គ)")
+WEBAUTHN_RP_ID = os.environ.get("WEBAUTHN_RP_ID", urlparse(FRONTEND_BASE_URL).hostname or "localhost")
+WEBAUTHN_EXPECTED_ORIGINS = env_list(
+    "WEBAUTHN_EXPECTED_ORIGINS",
+    list(dict.fromkeys([FRONTEND_BASE_URL, *CORS_ALLOWED_ORIGINS])),
+)
+WEBAUTHN_CHALLENGE_TTL_SECONDS = 300
+
 # Wave 2A: Maintenance cron & KHQR Boost metadata
 MAINTENANCE_CRON_SECRET = os.environ.get("MAINTENANCE_CRON_SECRET", "")
 KHQR_MERCHANT_NAME = os.environ.get("KHQR_MERCHANT_NAME", "Mekong Marketplace")

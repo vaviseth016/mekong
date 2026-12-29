@@ -556,7 +556,10 @@ class AuthService:
             )
         from apps.listings.services import ListingLifecycleService
 
+        from .models import PasskeyCredential
+
         ListingLifecycleService.remove_all_for_user(user=user)
+        PasskeyCredential.objects.filter(user=user).delete()
         user.token_version += 1
         user.email = None
         user.telegram_id = None

@@ -80,8 +80,10 @@ class Listing(SoftDeletableModel, UUIDv7TimestampedModel):
 
     class Condition(models.TextChoices):
         NEW = "new", "New"
+        LIKE_NEW = "like_new", "Like New"
         USED = "used", "Used"
         REFURBISHED = "refurbished", "Refurbished"
+        FOR_PARTS = "for_parts", "For Parts"
 
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
@@ -137,6 +139,11 @@ class Listing(SoftDeletableModel, UUIDv7TimestampedModel):
                 fields=["status", "category", "location", "price_normalized_usd", "-id"],
                 name="idx_listings_price_filter",
                 condition=Q(status="active", deleted_at__isnull=True),
+            ),
+            models.Index(
+                fields=["featured_tier", "-featured_until", "-published_at", "-id"],
+                name="idx_listings_featured_feed",
+                condition=Q(status="active", deleted_at__isnull=True, featured_until__isnull=False),
             ),
             models.Index(fields=["seller", "status", "-created_at"], name="idx_listings_seller_dash"),
             models.Index(fields=["seller", "normalized_title", "category"], name="idx_listings_dedupe"),

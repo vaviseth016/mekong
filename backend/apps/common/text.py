@@ -85,13 +85,22 @@ def expand_bilingual_aliases(normalized_text: str) -> str:
     return " ".join(sorted(extras))
 
 
-def build_search_text(title: str, description: str, attributes: dict | None = None) -> str:
-    """Construct normalized search_text enriched with bilingual brand/category aliases."""
+def build_search_text(
+    title: str,
+    description: str,
+    attributes: dict | None = None,
+    extra_terms: list[str] | tuple[str, ...] | None = None,
+) -> str:
+    """Construct normalized search_text enriched with bilingual aliases and hierarchy terms."""
     parts = [normalize_khmer_text(title), normalize_khmer_text(description)]
     if attributes:
         for val in attributes.values():
             if isinstance(val, (str, int, float)) and not isinstance(val, bool):
                 parts.append(normalize_khmer_text(str(val)))
+    if extra_terms:
+        for term in extra_terms:
+            if term:
+                parts.append(normalize_khmer_text(str(term)))
     combined = " ".join(p for p in parts if p)
     aliases = expand_bilingual_aliases(combined)
     return f"{combined} {aliases}".strip().lower()

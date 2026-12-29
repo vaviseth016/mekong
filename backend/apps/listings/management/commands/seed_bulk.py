@@ -653,8 +653,8 @@ class Command(BaseCommand):
         now = timezone.now()
         pw_hash = make_password("DemoPass123!")
 
-        categories_by_slug = {c.slug: c for c in Category.objects.all()}
-        all_locations = list(Location.objects.all())
+        categories_by_slug = {c.slug: c for c in Category.objects.select_related("parent").all()}
+        all_locations = list(Location.objects.select_related("parent").all())
         if not all_locations:
             raise CommandError("No locations found. Run seed_reference first.")
 
@@ -780,6 +780,12 @@ class Command(BaseCommand):
                     code = generate_short_code()
                 seen_codes.add(code)
 
+                extra_terms = [cat.name_km, cat.name_en, loc.name_km, loc.name_en]
+                if cat.parent_id and cat.parent:
+                    extra_terms.extend([cat.parent.name_km, cat.parent.name_en])
+                if loc.parent_id and loc.parent:
+                    extra_terms.extend([loc.parent.name_km, loc.parent.name_en])
+
                 listing = Listing(
                     short_code=code,
                     seller=seller,
@@ -789,7 +795,7 @@ class Command(BaseCommand):
                     normalized_title=title.lower(),
                     slug=make_unicode_slug(title),
                     description=desc,
-                    search_text=build_search_text(title, desc, attrs),
+                    search_text=build_search_text(title, desc, attrs, extra_terms=extra_terms),
                     price_amount=price_amount,
                     currency=currency,
                     price_normalized_usd=price_usd,

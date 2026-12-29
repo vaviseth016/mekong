@@ -140,29 +140,39 @@ def delete_blocklist(request, block_id: UUID):
 
 @router.get("/admin/overview", auth=AuthBearer())
 def admin_overview(request):
-    from django.db.models import Sum
+    from django.core.cache import cache
+    from django.db.models import Count, Q, Sum
 
     from apps.accounts.models import User
     from apps.listings.models import Listing
     from apps.promotions.models import BoostOrder
 
     require_moderator(request.auth)
+    cache_key = "admin:overview:v1"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     revenue = (
         BoostOrder.objects.filter(status__in=[BoostOrder.Status.APPROVED, BoostOrder.Status.EXPIRED]).aggregate(
             total=Sum("amount_usd")
         )["total"]
         or 0
     )
-    return {
+    user_stats = User.objects.filter(status=User.Status.ACTIVE).aggregate(
+        total=Count("id"),
+        verified_phone=Count("id", filter=Q(phone_verified_at__isnull=False)),
+    )
+    payload = {
         "active_listings": Listing.objects.filter(status=Listing.Status.ACTIVE).count(),
         "open_reports": Report.objects.filter(status=Report.Status.OPEN).count(),
         "pending_boosts": BoostOrder.objects.filter(status=BoostOrder.Status.PENDING).count(),
         "approved_boost_revenue_usd": str(revenue),
-        "total_users": User.objects.filter(status=User.Status.ACTIVE).count(),
-        "verified_phone_users": User.objects.filter(
-            status=User.Status.ACTIVE, phone_verified_at__isnull=False
-        ).count(),
+        "total_users": user_stats["total"] or 0,
+        "verified_phone_users": user_stats["verified_phone"] or 0,
     }
+    cache.set(cache_key, payload, timeout=30)
+    return payload
 
 
 @router.get("/admin/audit-logs", auth=AuthBearer())

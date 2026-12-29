@@ -12,6 +12,7 @@ from apps.common.security import get_trusted_client_ip, hash_ip
 
 from .auth import AuthBearer
 from .models import User
+from .passkeys import PasskeyService
 from .services import AuthService
 from .telegram_bot import TelegramBotService
 
@@ -272,3 +273,67 @@ def telegram_webhook(request):
     except (ValueError, UnicodeDecodeError):
         update = {}
     return TelegramBotService.handle_webhook(update, secret_header=secret_header, ip_hash=ip_hash)
+
+
+class PasskeyRegisterVerifyIn(Schema):
+    challenge_id: str
+    credential: dict
+    device_name: str = ""
+
+
+class PasskeyLoginOptionsIn(Schema):
+    email: str | None = None
+
+
+class PasskeyLoginVerifyIn(Schema):
+    challenge_id: str
+    credential: dict
+
+
+@router.get("/users/me/passkeys", auth=AuthBearer())
+def list_my_passkeys(request):
+    return {"items": PasskeyService.list_passkeys(request.auth)}
+
+
+@router.post("/users/me/passkeys/register/options", auth=AuthBearer())
+def passkey_register_options(request):
+    return PasskeyService.begin_registration(request.auth)
+
+
+@router.post("/users/me/passkeys/register/verify", auth=AuthBearer())
+def passkey_register_verify(request, payload: PasskeyRegisterVerifyIn):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    cred = PasskeyService.complete_registration(
+        user=request.auth,
+        challenge_id=payload.challenge_id,
+        credential=payload.credential,
+        device_name=payload.device_name,
+        ip_hash=ip_hash,
+    )
+    return JsonResponse(PasskeyService.serialize(cred), status=201)
+
+
+@router.delete("/users/me/passkeys/{passkey_id}", auth=AuthBearer())
+def delete_my_passkey(request, passkey_id: UUID):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    PasskeyService.delete_passkey(user=request.auth, passkey_id=passkey_id, ip_hash=ip_hash)
+    return {"deleted": True}
+
+
+@router.post("/auth/passkey/login/options")
+def passkey_login_options(request, payload: PasskeyLoginOptionsIn):
+    client_ip = get_trusted_client_ip(request)
+    return PasskeyService.begin_authentication(email=payload.email, client_ip=client_ip)
+
+
+@router.post("/auth/passkey/login/verify")
+def passkey_login_verify(request, payload: PasskeyLoginVerifyIn):
+    client_ip = get_trusted_client_ip(request)
+    ip_hash = hash_ip(client_ip)
+    session = PasskeyService.complete_authentication(
+        challenge_id=payload.challenge_id,
+        credential=payload.credential,
+        client_ip=client_ip,
+        ip_hash=ip_hash,
+    )
+    return _session_response(session)

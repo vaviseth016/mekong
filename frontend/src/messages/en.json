@@ -49,6 +49,7 @@
     "conditionNew": "New",
     "conditionLikeNew": "Like new",
     "conditionUsed": "Used",
+    "conditionRefurbished": "Refurbished",
     "conditionForParts": "For parts",
     "noResultsTitle": "No matching listings found",
     "noResultsDesc": "Try adjusting your search keywords or clearing filters below",
@@ -100,7 +101,10 @@
     "renew": "Renew 30 days",
     "delete": "Delete",
     "confirmDelete": "Are you sure you want to delete this listing?",
-    "relatedListings": "Related listings"
+    "relatedListings": "Related listings",
+    "zoomImage": "Zoom image",
+    "closeLightbox": "Close image viewer",
+    "loadMoreError": "Could not load more listings. Please try again."
   },
   "sell": {
     "pageTitle": "Post a new listing",
@@ -132,6 +136,9 @@
     "priceTypeLabel": "Price type",
     "conditionLabel": "Condition",
     "khrMinWarning": "KHR price must be at least 1,000 ៛ (did you mean USD?).",
+    "categoryRequired": "Please select a category first.",
+    "titleRequired": "Please enter a title of at least 3 characters.",
+    "priceRequired": "Please enter a valid price greater than 0.",
     "locationLabel": "Location",
     "allowPhoneLabel": "Allow buyers to call my phone",
     "allowTelegramLabel": "Allow buyers to message my Telegram",
@@ -306,5 +313,28 @@
     "removeBlockBtn": "Remove",
     "slipPreview": "Payment slip",
     "refresh": "Refresh"
+  },
+  "passkey": {
+    "divider": "OR",
+    "loginButton": "Sign in with Passkey",
+    "loggingIn": "Verifying passkey...",
+    "cancelled": "Passkey prompt was cancelled.",
+    "loginFailed": "Could not sign in with Passkey. Please try again or use email.",
+    "managerTitle": "Passkeys (Passwordless Sign-In)",
+    "managerDesc": "Use Face ID, Touch ID, Fingerprint, or Windows Hello to sign in faster with strong phishing protection.",
+    "deviceNameLabel": "Device label (optional)",
+    "deviceNamePlaceholder": "e.g. iPhone Face ID, Work Laptop",
+    "addButton": "Add Passkey",
+    "adding": "Adding...",
+    "addedSuccess": "Passkey added successfully!",
+    "deletedSuccess": "Passkey removed.",
+    "registerFailed": "Could not register Passkey.",
+    "empty": "No passkeys registered yet.",
+    "syncedBadge": "Synced",
+    "createdLabel": "Added",
+    "lastUsedLabel": "Last used",
+    "neverUsed": "Never",
+    "deleteLabel": "Delete passkey",
+    "unsupported": "This browser or In-App WebView does not support Passkeys. Open in Chrome/Safari or use Email/Telegram login."
   }
 }
