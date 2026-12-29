@@ -247,3 +247,41 @@ def test_admin_overview_audit_logs_and_maintenance_endpoint(make_user):
         )
         assert r200.status_code == 200
         assert r200.json()["flushed_views"] is True
+
+
+@pytest.mark.django_db
+def test_seed_bulk_and_clean_roundtrip(ref_data):
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+
+    from apps.accounts.models import User
+    from apps.listings.models import Listing
+    from apps.moderation.models import BlockedIdentifier, Report
+    from apps.promotions.models import BoostOrder
+
+    # Hard-blocked when DEBUG=False (G-08)
+    with override_settings(DEBUG=False):
+        with pytest.raises(CommandError):
+            call_command("seed_bulk", count=10)
+
+    with override_settings(DEBUG=True):
+        call_command("seed_bulk", count=60)
+        assert Listing.objects.filter(seller__email__endswith="@mekong-bulk.local").count() == 60
+        assert BoostOrder.objects.filter(status=BoostOrder.Status.PENDING).count() >= 1
+        assert BoostOrder.objects.filter(status=BoostOrder.Status.APPROVED).count() >= 1
+        assert Report.objects.filter(status=Report.Status.OPEN).count() >= 1
+        assert BlockedIdentifier.objects.filter(reason__startswith="[bulk-demo]").count() == 4
+
+        client = Client()
+        feed_res = client.get("/api/v1/listings/?limit=20&sort=newest")
+        assert feed_res.status_code == 200
+        payload = feed_res.json()
+        assert payload["has_more"] is True
+        featured_on_page1 = sum(1 for item in payload["items"] if item.get("is_featured"))
+        assert featured_on_page1 == 4
+        assert all(item.get("featured_tier") == "home" for item in payload["items"][:4])
+
+        call_command("seed_bulk", clean=True)
+        assert User.objects.filter(email__endswith="@mekong-bulk.local").count() == 0
+        assert Listing.all_objects.filter(seller__email__endswith="@mekong-bulk.local").count() == 0
+        assert BlockedIdentifier.objects.filter(reason__startswith="[bulk-demo]").count() == 0
