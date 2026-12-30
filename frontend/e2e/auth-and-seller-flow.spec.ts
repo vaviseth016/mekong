@@ -48,7 +48,7 @@ test.describe("Auth BFF Cookies & Seller Lifecycle", () => {
       .fill("Automated headless Playwright E2E test listing.");
     await page.locator("#sell-currency").selectOption("USD");
     await page.locator("#sell-price").fill("១៥០");
-    await expect(page.getByText(/≈\s*[\d,]+\s*៛/)).toBeVisible();
+    await expect(page.locator("main form").getByText(/≈\s*[\d,]+\s*៛/)).toBeVisible();
     await page.getByRole("button", { name: /^បន្ត$|^Next$/i }).click();
 
     // Step 4: Location + contact switch + publish

@@ -32,6 +32,7 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { PasskeyManagerCard } from "@/components/auth/PasskeyManagerCard";
 import { ProfileSkeleton } from "@/components/listings/ListingSkeleton";
 import { ApiClientError, authPost, bffFetch, localizeApiError } from "@/lib/api/client";
+import { compressAvatarImage } from "@/lib/media/compressImage";
 import type {
   AccountSummary,
   LocationItem,
@@ -111,8 +112,9 @@ export default function MyProfilePage() {
     setMsg(null);
     setError(null);
     try {
+      const readyFile = await compressAvatarImage(file);
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", readyFile);
       const updated = await bffFetch<PrivateUser>("users/me/avatar", {
         method: "POST",
         body: form,

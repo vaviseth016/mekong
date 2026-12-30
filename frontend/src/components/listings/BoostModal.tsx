@@ -11,7 +11,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { ApiClientError, bffFetch } from "@/lib/api/client";
+import { bffFetch, localizeApiError } from "@/lib/api/client";
+import { compressSlipImage } from "@/lib/media/compressImage";
 import type {
   BoostOrderItem,
   BoostPackageItem,
@@ -62,14 +63,10 @@ export function BoostModal({
         }
       })
       .catch((err) => {
-        setError(
-          err instanceof ApiClientError
-            ? err.message
-            : "Failed to load boost packages."
-        );
+        setError(localizeApiError(err, lang, "Failed to load boost packages."));
       })
       .finally(() => setLoadingPkgs(false));
-  }, [open, packages.length]);
+  }, [open, packages.length, lang]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -82,10 +79,11 @@ export function BoostModal({
     setSubmitting(true);
     setError(null);
     try {
+      const readyFile = await compressSlipImage(file);
       const fd = new FormData();
       fd.append("listing_id", listingId);
       fd.append("package_type", selectedPkg);
-      fd.append("file", file);
+      fd.append("file", readyFile);
       const order = await bffFetch<BoostOrderItem>("boosts/orders", {
         method: "POST",
         body: fd,
@@ -93,11 +91,7 @@ export function BoostModal({
       setCreatedOrder(order);
       onSubmitted?.(order);
     } catch (err) {
-      setError(
-        err instanceof ApiClientError
-          ? err.message
-          : "Failed to submit boost request."
-      );
+      setError(localizeApiError(err, lang, "Failed to submit boost request."));
     } finally {
       setSubmitting(false);
     }

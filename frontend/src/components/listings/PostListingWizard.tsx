@@ -18,7 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ShareCard } from "./ShareCard";
-import { ApiClientError, bffFetch } from "@/lib/api/client";
+import { bffFetch, localizeApiError } from "@/lib/api/client";
+import { compressListingImage } from "@/lib/media/compressImage";
 import type {
   CategoryItem,
   Currency,
@@ -288,8 +289,9 @@ export function PostListingWizard({
       const remaining = Math.max(0, 8 - images.length);
       const list = Array.from(files).slice(0, remaining);
       for (const file of list) {
+        const readyFile = await compressListingImage(file);
         const fd = new FormData();
-        fd.append("file", file);
+        fd.append("file", readyFile);
         const uploaded = await bffFetch<ListingImageItem>("media/upload", {
           method: "POST",
           body: fd,
@@ -297,9 +299,7 @@ export function PostListingWizard({
         setImages((prev) => [...prev, uploaded]);
       }
     } catch (err) {
-      setError(
-        err instanceof ApiClientError ? err.message : "Image upload failed."
-      );
+      setError(localizeApiError(err, lang, "Image upload failed."));
     } finally {
       setUploading(false);
       e.target.value = "";
@@ -436,9 +436,7 @@ export function PostListingWizard({
       }
       setPublished(result);
     } catch (err) {
-      setError(
-        err instanceof ApiClientError ? err.message : "Failed to save listing."
-      );
+      setError(localizeApiError(err, lang, "Failed to save listing."));
     } finally {
       setSubmitting(false);
     }
