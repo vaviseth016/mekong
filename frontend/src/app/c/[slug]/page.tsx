@@ -68,7 +68,7 @@ export default async function CategoryPage({
             <Link
               key={sub.id}
               href={`/c/${sub.slug}`}
-              className="inline-flex min-h-[40px] items-center rounded-chip border border-border bg-card px-3.5 py-1.5 text-sm font-semibold text-foreground hover:border-primary hover:bg-chip-bg"
+              className="inline-flex min-h-[44px] items-center rounded-chip border border-border bg-card px-3.5 py-1.5 text-sm font-semibold text-foreground hover:border-primary hover:bg-chip-bg"
             >
               {lang === "km" ? sub.name_km : sub.name_en}
             </Link>

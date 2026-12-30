@@ -11,7 +11,7 @@ const alertVariants = cva(
         warning:
           "border-warning-border bg-warning-bg text-warning-fg",
         destructive:
-          "border-destructive/40 bg-destructive/10 text-destructive",
+          "border-destructive/40 bg-destructive-soft text-destructive-soft-fg",
         verified:
           "border-verified/30 bg-verified-soft text-verified-soft-fg",
       },

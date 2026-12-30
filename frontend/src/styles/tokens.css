@@ -1,45 +1,81 @@
 /* =====================================================================
- * Mekong (មេគង្គ) — Three-Layer Design Tokens (v1.1.0-promax)
+ * Mekong (មេគង្គ) — Three-Layer Design Tokens (v1.2.0-rgb-aa)
  * Official Phase 1 Default: Preset 1 (`river-teal`, C2C Trust)
  * Preserved Alternate:      Preset 2 (`retail-giant`, B2C/SEA Giants)
  * Switch via: <html data-theme="river-teal" | "retail-giant">
+ * All colors use space-separated RGB channels (`--ch-*`) so Tailwind v3
+ * opacity modifiers (`bg-card/95`, `bg-destructive/10`, etc.) compile.
  * ===================================================================== */
 
-/* Layer 1: Primitive Tokens (raw values — never referenced directly in components) */
+/* Layer 1: Primitive Tokens (raw RGB channels — never referenced directly in components) */
 :root {
-  --primitive-teal-700: #0f766e;
-  --primitive-teal-800: #115e59;
-  --primitive-teal-300: #2dd4bf;
-  --primitive-teal-950: #042f2e;
-  --primitive-teal-50: #f0fdfa;
-  --primitive-teal-100: #ccfbf1;
+  --primitive-teal-50: 240 253 250;     /* #f0fdfa */
+  --primitive-teal-100: 204 251 241;    /* #ccfbf1 */
+  --primitive-teal-200: 153 246 228;    /* #99f6e4 */
+  --primitive-teal-250: 94 234 212;     /* #5eead4 */
+  --primitive-teal-300: 45 212 191;     /* #2dd4bf */
+  --primitive-teal-700: 15 118 110;     /* #0f766e */
+  --primitive-teal-800: 17 94 89;       /* #115e59 */
+  --primitive-teal-900: 19 78 74;       /* #134e4a */
+  --primitive-teal-950: 4 47 46;        /* #042f2e */
 
-  --primitive-amber-50: #fffbeb;
-  --primitive-amber-500: #f59e0b;
-  --primitive-amber-700: #b45309;
-  --primitive-amber-800: #92400e;
+  --primitive-amber-50: 255 251 235;    /* #fffbeb */
+  --primitive-amber-200: 253 230 138;   /* #fde68a */
+  --primitive-amber-300: 252 211 77;    /* #fcd34d */
+  --primitive-amber-400: 251 191 36;    /* #fbbf24 */
+  --primitive-amber-500: 245 158 11;    /* #f59e0b */
+  --primitive-amber-600: 217 119 6;     /* #d97706 */
+  --primitive-amber-700: 180 83 9;      /* #b45309 */
+  --primitive-amber-800: 146 64 14;     /* #92400e */
+  --primitive-amber-950: 69 26 3;       /* #451a03 */
 
-  --primitive-emerald-50: #ecfdf5;
-  --primitive-emerald-700: #047857;
-  --primitive-emerald-800: #065f46;
+  --primitive-emerald-50: 236 253 245;  /* #ecfdf5 */
+  --primitive-emerald-200: 167 243 208; /* #a7f3d0 */
+  --primitive-emerald-400: 52 211 153;  /* #34d399 */
+  --primitive-emerald-700: 4 120 87;    /* #047857 */
+  --primitive-emerald-800: 6 95 70;     /* #065f46 */
+  --primitive-emerald-900: 6 78 59;     /* #064e3b */
 
-  --primitive-sky-700: #0369a1;
-  --primitive-red-600: #dc2626;
-  --primitive-red-700: #b91c1c;
+  --primitive-sky-300: 125 211 252;     /* #7dd3fc */
+  --primitive-sky-400: 56 189 248;      /* #38bdf8 */
+  --primitive-sky-700: 3 105 161;       /* #0369a1 */
 
-  --primitive-slate-50: #f8fafc;
-  --primitive-slate-100: #f1f5f9;
-  --primitive-slate-200: #e2e8f0;
-  --primitive-slate-300: #cbd5e1;
-  --primitive-slate-400: #94a3b8;
-  --primitive-slate-600: #475569;
-  --primitive-slate-700: #334155;
-  --primitive-slate-900: #0f172a;
+  --primitive-red-50: 254 242 242;      /* #fef2f2 */
+  --primitive-red-300: 252 165 165;     /* #fca5a5 */
+  --primitive-red-400: 248 113 113;     /* #f87171 */
+  --primitive-red-600: 204 29 29;       /* #cc1d1d */
+  --primitive-red-700: 185 28 28;       /* #b91c1c */
+  --primitive-red-950: 69 10 10;        /* #450a0a */
 
-  --primitive-navy-950: #0b1120;
-  --primitive-navy-900: #111827;
-  --primitive-navy-800: #1e293b;
-  --primitive-white: #ffffff;
+  --primitive-slate-50: 248 250 252;    /* #f8fafc */
+  --primitive-slate-100: 241 245 249;   /* #f1f5f9 */
+  --primitive-slate-200: 226 232 240;   /* #e2e8f0 */
+  --primitive-slate-300: 203 213 225;   /* #cbd5e1 */
+  --primitive-slate-400: 148 163 184;   /* #94a3b8 */
+  --primitive-slate-450: 124 139 158;   /* #7c8b9e (3.47:1 UI border contrast on white) */
+  --primitive-slate-500: 100 116 139;   /* #64748b (3.73:1 UI border contrast on dark card) */
+  --primitive-slate-600: 71 85 105;     /* #475569 */
+  --primitive-slate-700: 51 65 85;      /* #334155 */
+  --primitive-slate-900: 15 23 42;      /* #0f172a */
+
+  --primitive-navy-950: 11 17 32;       /* #0b1120 */
+  --primitive-navy-900: 17 24 39;       /* #111827 */
+  --primitive-navy-800: 30 41 59;       /* #1e293b */
+  --primitive-white: 255 255 255;       /* #ffffff */
+
+  /* Preset 2 (Retail Giant) Primitives */
+  --primitive-navy-amazon: 35 47 62;    /* #232f3e */
+  --primitive-navy-deep: 23 37 84;      /* #172554 */
+  --primitive-blue-900: 30 58 138;      /* #1e3a8a */
+  --primitive-navy-soft: 239 246 255;   /* #eff6ff */
+  --primitive-flame-cta: 200 55 29;     /* #c8371d */
+  --primitive-flame-hover: 154 52 18;   /* #9a3412 */
+  --primitive-tangerine-price: 194 65 12; /* #c2410c */
+  --primitive-orange-300: 253 186 116;  /* #fdba74 */
+  --primitive-orange-400: 251 146 60;   /* #fb923c */
+  --primitive-orange-950: 67 20 7;      /* #431407 */
+  --primitive-gold-wave: 255 153 0;     /* #ff9900 */
+  --primitive-peach-soft: 255 247 237;  /* #fff7ed */
 
   /* Spacing (4/8px rhythm) */
   --space-1: 0.25rem;   /* 4px */
@@ -50,47 +86,52 @@
   --space-8: 2rem;      /* 32px */
   --space-12: 3rem;     /* 48px */
 
-  /* Layer 2: Semantic Tokens — Preset 1: River Teal (Default Light-First) */
-  --color-background: var(--primitive-slate-50);
-  --color-foreground: var(--primitive-slate-900);
-  --color-card: var(--primitive-white);
-  --color-card-foreground: var(--primitive-slate-900);
-  --color-muted: var(--primitive-slate-100);
-  --color-muted-foreground: var(--primitive-slate-600);
-  --color-border: var(--primitive-slate-200);
-  --color-border-strong: var(--primitive-slate-300);
+  /* Layer 2: Semantic Channels — Preset 1: River Teal (Default Light-First) */
+  --ch-background: var(--primitive-slate-50);
+  --ch-foreground: var(--primitive-slate-900);
+  --ch-card: var(--primitive-white);
+  --ch-card-foreground: var(--primitive-slate-900);
+  --ch-muted: var(--primitive-slate-100);
+  --ch-muted-foreground: var(--primitive-slate-600);
+  --ch-border: var(--primitive-slate-200);
+  --ch-border-strong: var(--primitive-slate-450);
 
-  --color-header-bg: var(--primitive-white);
-  --color-header-fg: var(--primitive-slate-900);
+  --ch-header-bg: var(--primitive-white);
+  --ch-header-fg: var(--primitive-slate-900);
 
-  --color-primary: var(--primitive-teal-700);
-  --color-primary-hover: var(--primitive-teal-800);
-  --color-primary-foreground: var(--primitive-white);
-  --color-price: var(--primitive-teal-700);
+  --ch-primary: var(--primitive-teal-700);
+  --ch-primary-hover: var(--primitive-teal-800);
+  --ch-primary-foreground: var(--primitive-white);
+  --ch-price: var(--primitive-teal-700);
 
-  --color-cta: var(--primitive-amber-700);
-  --color-cta-hover: var(--primitive-amber-800);
-  --color-cta-foreground: var(--primitive-white);
+  --ch-cta: var(--primitive-amber-700);
+  --ch-cta-hover: var(--primitive-amber-800);
+  --ch-cta-foreground: var(--primitive-white);
 
-  --color-accent-gold: #99f6e4;
-  --color-chip-bg: var(--primitive-teal-50);
-  --color-chip-fg: var(--primitive-teal-800);
-  --color-promo-soft: var(--primitive-amber-50);
-  --color-promo-soft-fg: var(--primitive-amber-800);
+  --ch-accent-gold: var(--primitive-teal-200);
+  --ch-chip-bg: var(--primitive-teal-50);
+  --ch-chip-fg: var(--primitive-teal-800);
+  --ch-promo-soft: var(--primitive-amber-50);
+  --ch-promo-soft-fg: var(--primitive-amber-800);
 
-  --color-verified: var(--primitive-emerald-700);
-  --color-verified-soft: var(--primitive-emerald-50);
-  --color-verified-soft-fg: var(--primitive-emerald-800);
+  --ch-verified: var(--primitive-emerald-700);
+  --ch-verified-soft: var(--primitive-emerald-50);
+  --ch-verified-soft-fg: var(--primitive-emerald-800);
 
-  --color-telegram: var(--primitive-sky-700);
-  --color-warning-bg: var(--primitive-amber-50);
-  --color-warning-border: var(--primitive-amber-500);
-  --color-warning-fg: var(--primitive-amber-800);
+  --ch-telegram: var(--primitive-sky-700);
+  --ch-telegram-foreground: var(--primitive-white);
 
-  --color-destructive: var(--primitive-red-600);
-  --color-destructive-hover: var(--primitive-red-700);
-  --color-destructive-foreground: var(--primitive-white);
-  --color-ring: var(--primitive-teal-700);
+  --ch-warning-bg: var(--primitive-amber-50);
+  --ch-warning-border: var(--primitive-amber-500);
+  --ch-warning-fg: var(--primitive-amber-800);
+
+  --ch-destructive: var(--primitive-red-600);
+  --ch-destructive-hover: var(--primitive-red-700);
+  --ch-destructive-foreground: var(--primitive-white);
+  --ch-destructive-soft: var(--primitive-red-50);
+  --ch-destructive-soft-fg: var(--primitive-red-700);
+
+  --ch-ring: var(--primitive-teal-700);
 
   /* Layer 3: Component Tokens */
   --card-bg: var(--color-card);
@@ -111,40 +152,51 @@
 
 /* Dark Theme — Preset 1: River Teal */
 .dark {
-  --color-background: var(--primitive-navy-950);
-  --color-foreground: var(--primitive-slate-50);
-  --color-card: var(--primitive-navy-900);
-  --color-card-foreground: var(--primitive-slate-50);
-  --color-muted: var(--primitive-navy-800);
-  --color-muted-foreground: var(--primitive-slate-400);
-  --color-border: var(--primitive-navy-800);
-  --color-border-strong: var(--primitive-slate-700);
+  --ch-background: var(--primitive-navy-950);
+  --ch-foreground: var(--primitive-slate-50);
+  --ch-card: var(--primitive-navy-900);
+  --ch-card-foreground: var(--primitive-slate-50);
+  --ch-muted: var(--primitive-navy-800);
+  --ch-muted-foreground: var(--primitive-slate-400);
+  --ch-border: var(--primitive-navy-800);
+  --ch-border-strong: var(--primitive-slate-500);
 
-  --color-header-bg: var(--primitive-navy-900);
-  --color-header-fg: var(--primitive-slate-50);
+  --ch-header-bg: var(--primitive-navy-900);
+  --ch-header-fg: var(--primitive-slate-50);
 
-  --color-primary: var(--primitive-teal-300);
-  --color-primary-hover: #5eead4;
-  --color-primary-foreground: var(--primitive-teal-950);
-  --color-price: var(--primitive-teal-300);
+  --ch-primary: var(--primitive-teal-300);
+  --ch-primary-hover: var(--primitive-teal-250);
+  --ch-primary-foreground: var(--primitive-teal-950);
+  --ch-price: var(--primitive-teal-300);
 
-  --color-cta: var(--primitive-amber-500);
-  --color-cta-hover: #fbbf24;
-  --color-cta-foreground: var(--primitive-slate-900);
+  --ch-cta: var(--primitive-amber-500);
+  --ch-cta-hover: var(--primitive-amber-400);
+  --ch-cta-foreground: var(--primitive-slate-900);
 
-  --color-accent-gold: var(--primitive-teal-300);
-  --color-chip-bg: #134e4a;
-  --color-chip-fg: #ccfbf1;
-  --color-promo-soft: #451a03;
-  --color-promo-soft-fg: #fcd34d;
+  --ch-accent-gold: var(--primitive-teal-800);
+  --ch-chip-bg: var(--primitive-teal-900);
+  --ch-chip-fg: var(--primitive-teal-100);
+  --ch-promo-soft: var(--primitive-amber-950);
+  --ch-promo-soft-fg: var(--primitive-amber-300);
 
-  --color-verified-soft: #064e3b;
-  --color-verified-soft-fg: #a7f3d0;
-  --color-warning-bg: #451a03;
-  --color-warning-border: #d97706;
-  --color-warning-fg: #fde68a;
+  --ch-verified: var(--primitive-emerald-400);
+  --ch-verified-soft: var(--primitive-emerald-900);
+  --ch-verified-soft-fg: var(--primitive-emerald-200);
 
-  --color-ring: var(--primitive-teal-300);
+  --ch-telegram: var(--primitive-sky-400);
+  --ch-telegram-foreground: var(--primitive-slate-900);
+
+  --ch-warning-bg: var(--primitive-amber-950);
+  --ch-warning-border: var(--primitive-amber-600);
+  --ch-warning-fg: var(--primitive-amber-200);
+
+  --ch-destructive: var(--primitive-red-400);
+  --ch-destructive-hover: var(--primitive-red-300);
+  --ch-destructive-foreground: var(--primitive-navy-950);
+  --ch-destructive-soft: var(--primitive-red-950);
+  --ch-destructive-soft-fg: var(--primitive-red-300);
+
+  --ch-ring: var(--primitive-teal-300);
 }
 
 /* =====================================================================
@@ -155,45 +207,89 @@
  * #C8371D (5.22:1 AA) and #C2410C (5.18:1 AA).
  * ===================================================================== */
 [data-theme="retail-giant"] {
-  --primitive-navy-amazon: #232f3e;
-  --primitive-navy-deep: #172554;
-  --primitive-flame-cta: #c8371d;
-  --primitive-flame-hover: #9a3412;
-  --primitive-tangerine-price: #c2410c;
-  --primitive-gold-wave: #ff9900;
-  --primitive-peach-soft: #fff7ed;
-  --primitive-navy-soft: #eff6ff;
-
-  --color-header-bg: var(--primitive-navy-amazon);
-  --color-header-fg: var(--primitive-white);
-  --color-primary: var(--primitive-navy-amazon);
-  --color-primary-hover: var(--primitive-navy-deep);
-  --color-primary-foreground: var(--primitive-white);
-  --color-price: var(--primitive-tangerine-price);
-  --color-cta: var(--primitive-flame-cta);
-  --color-cta-hover: var(--primitive-flame-hover);
-  --color-cta-foreground: var(--primitive-white);
-  --color-accent-gold: var(--primitive-gold-wave);
-  --color-chip-bg: var(--primitive-navy-soft);
-  --color-chip-fg: #1e3a8a;
-  --color-promo-soft: var(--primitive-peach-soft);
-  --color-promo-soft-fg: #9a3412;
-  --color-ring: var(--primitive-flame-cta);
+  --ch-header-bg: var(--primitive-navy-amazon);
+  --ch-header-fg: var(--primitive-white);
+  --ch-primary: var(--primitive-navy-amazon);
+  --ch-primary-hover: var(--primitive-navy-deep);
+  --ch-primary-foreground: var(--primitive-white);
+  --ch-price: var(--primitive-tangerine-price);
+  --ch-cta: var(--primitive-flame-cta);
+  --ch-cta-hover: var(--primitive-flame-hover);
+  --ch-cta-foreground: var(--primitive-white);
+  --ch-accent-gold: var(--primitive-gold-wave);
+  --ch-chip-bg: var(--primitive-navy-soft);
+  --ch-chip-fg: var(--primitive-blue-900);
+  --ch-promo-soft: var(--primitive-peach-soft);
+  --ch-promo-soft-fg: var(--primitive-flame-hover);
+  --ch-ring: var(--primitive-flame-cta);
 }
 
 .dark[data-theme="retail-giant"] {
-  --color-header-bg: #172554;
-  --color-header-fg: var(--primitive-slate-50);
-  --color-primary: #38bdf8;
-  --color-primary-hover: #7dd3fc;
-  --color-primary-foreground: var(--primitive-slate-900);
-  --color-price: #fb923c;
-  --color-cta: #fb923c;
-  --color-cta-hover: #fdba74;
-  --color-cta-foreground: var(--primitive-slate-900);
-  --color-chip-bg: #1e293b;
-  --color-chip-fg: #cbd5e1;
-  --color-promo-soft: #431407;
-  --color-promo-soft-fg: #fdba74;
-  --color-ring: #fb923c;
+  --ch-header-bg: var(--primitive-navy-deep);
+  --ch-header-fg: var(--primitive-slate-50);
+  --ch-primary: var(--primitive-sky-400);
+  --ch-primary-hover: var(--primitive-sky-300);
+  --ch-primary-foreground: var(--primitive-slate-900);
+  --ch-price: var(--primitive-orange-400);
+  --ch-cta: var(--primitive-orange-400);
+  --ch-cta-hover: var(--primitive-orange-300);
+  --ch-cta-foreground: var(--primitive-slate-900);
+  --ch-accent-gold: var(--primitive-navy-deep);
+  --ch-chip-bg: var(--primitive-navy-800);
+  --ch-chip-fg: var(--primitive-slate-300);
+  --ch-promo-soft: var(--primitive-orange-950);
+  --ch-promo-soft-fg: var(--primitive-orange-300);
+  --ch-ring: var(--primitive-orange-400);
+}
+
+/* CSS Color Aliases — recomputed on every theme/mode scope for direct var(--color-*) usage */
+:root,
+.dark,
+[data-theme="retail-giant"],
+.dark[data-theme="retail-giant"] {
+  --color-background: rgb(var(--ch-background));
+  --color-foreground: rgb(var(--ch-foreground));
+  --color-card: rgb(var(--ch-card));
+  --color-card-foreground: rgb(var(--ch-card-foreground));
+  --color-muted: rgb(var(--ch-muted));
+  --color-muted-foreground: rgb(var(--ch-muted-foreground));
+  --color-border: rgb(var(--ch-border));
+  --color-border-strong: rgb(var(--ch-border-strong));
+
+  --color-header-bg: rgb(var(--ch-header-bg));
+  --color-header-fg: rgb(var(--ch-header-fg));
+
+  --color-primary: rgb(var(--ch-primary));
+  --color-primary-hover: rgb(var(--ch-primary-hover));
+  --color-primary-foreground: rgb(var(--ch-primary-foreground));
+  --color-price: rgb(var(--ch-price));
+
+  --color-cta: rgb(var(--ch-cta));
+  --color-cta-hover: rgb(var(--ch-cta-hover));
+  --color-cta-foreground: rgb(var(--ch-cta-foreground));
+
+  --color-accent-gold: rgb(var(--ch-accent-gold));
+  --color-chip-bg: rgb(var(--ch-chip-bg));
+  --color-chip-fg: rgb(var(--ch-chip-fg));
+  --color-promo-soft: rgb(var(--ch-promo-soft));
+  --color-promo-soft-fg: rgb(var(--ch-promo-soft-fg));
+
+  --color-verified: rgb(var(--ch-verified));
+  --color-verified-soft: rgb(var(--ch-verified-soft));
+  --color-verified-soft-fg: rgb(var(--ch-verified-soft-fg));
+
+  --color-telegram: rgb(var(--ch-telegram));
+  --color-telegram-foreground: rgb(var(--ch-telegram-foreground));
+
+  --color-warning-bg: rgb(var(--ch-warning-bg));
+  --color-warning-border: rgb(var(--ch-warning-border));
+  --color-warning-fg: rgb(var(--ch-warning-fg));
+
+  --color-destructive: rgb(var(--ch-destructive));
+  --color-destructive-hover: rgb(var(--ch-destructive-hover));
+  --color-destructive-foreground: rgb(var(--ch-destructive-foreground));
+  --color-destructive-soft: rgb(var(--ch-destructive-soft));
+  --color-destructive-soft-fg: rgb(var(--ch-destructive-soft-fg));
+
+  --color-ring: rgb(var(--ch-ring));
 }

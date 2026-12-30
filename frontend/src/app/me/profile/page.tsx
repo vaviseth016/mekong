@@ -583,7 +583,7 @@ export default function MyProfilePage() {
                   type="button"
                   onClick={() => setShowPw((prev) => !prev)}
                   aria-label={showPw ? t.auth.hidePassword : t.auth.showPassword}
-                  className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-btn text-muted-foreground hover:bg-muted"
+                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-btn text-muted-foreground hover:bg-muted"
                 >
                   {showPw ? (
                     <EyeOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

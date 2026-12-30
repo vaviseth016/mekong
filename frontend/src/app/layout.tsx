@@ -22,8 +22,19 @@ const inter = Inter({
   display: "swap",
 });
 
+const isRetailGiant = process.env.NEXT_PUBLIC_THEME === "retail-giant";
+
 export const viewport: Viewport = {
-  themeColor: "#0F766E",
+  viewportFit: "cover",
+  themeColor: isRetailGiant
+    ? [
+        { media: "(prefers-color-scheme: light)", color: "#232F3E" },
+        { media: "(prefers-color-scheme: dark)", color: "#172554" },
+      ]
+    : [
+        { media: "(prefers-color-scheme: light)", color: "#0F766E" },
+        { media: "(prefers-color-scheme: dark)", color: "#111827" },
+      ],
 };
 
 export const metadata: Metadata = {

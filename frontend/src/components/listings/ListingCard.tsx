@@ -170,7 +170,7 @@ export function ListingCard({ listing, showStatusBadge = false }: ListingCardPro
         aria-label={favorited ? t.listing.saved : t.listing.save}
         aria-pressed={favorited}
         className={cn(
-          "absolute right-1.5 top-1.5 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-card/85 backdrop-blur-sm border border-border/60 shadow-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "absolute right-1.5 top-1.5 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-card/90 backdrop-blur-sm border border-border/80 shadow-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           favorited
             ? "text-destructive"
             : "text-foreground/80 hover:text-destructive"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Lock, Phone, Send } from "lucide-react";
+import { Loader2, Lock, MessageCircle, Phone, Send } from "lucide-react";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { Button } from "@/components/ui/button";
 import { bffFetch, ApiClientError } from "@/lib/api/client";
@@ -33,8 +33,9 @@ export function ContactRevealBox({
 
   if (!hasPhone && !hasTelegram) {
     return (
-      <div className="rounded-card border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
-        {t.listing.noContactEnabled}
+      <div className="flex items-center gap-2 rounded-card border border-border bg-chip-bg/60 px-3.5 py-2.5 text-sm font-medium text-chip-fg">
+        <MessageCircle className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <span>{t.listing.noContactEnabled}</span>
       </div>
     );
   }

@@ -18,8 +18,8 @@ export default async function HomePage() {
   const rootCategories = categories.filter((c) => !c.parent_id).slice(0, 8);
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <section className="rounded-card border border-border bg-card p-5 sm:p-7 shadow-card">
+    <div className="space-y-5 sm:space-y-8">
+      <section className="rounded-card border border-border bg-card p-4 sm:p-6 lg:p-7 shadow-card">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="max-w-2xl space-y-2">
             <span className="inline-flex items-center gap-1.5 rounded-chip bg-verified-soft px-3 py-1.5 text-xs font-semibold text-verified-soft-fg">
@@ -33,7 +33,7 @@ export default async function HomePage() {
               {t.home.heroSubtitle}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 shrink-0">
             <Button asChild variant="cta" size="lg">
               <Link href="/sell">
                 <Plus className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
@@ -64,17 +64,17 @@ export default async function HomePage() {
               <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </Link>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-8 gap-2 sm:gap-3">
             {rootCategories.map((cat) => (
               <Link
                 key={cat.id}
                 href={`/c/${cat.slug}`}
-                className="flex min-h-[84px] flex-col items-center justify-center gap-2 rounded-card border border-border bg-card p-3 text-center shadow-card transition-colors hover:border-primary hover:bg-chip-bg/40"
+                className="flex min-h-[82px] flex-col items-center justify-center gap-1.5 sm:gap-2 rounded-card border border-border bg-card px-1.5 py-2.5 sm:p-3 text-center shadow-card transition-colors hover:border-primary hover:bg-chip-bg/40"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-chip-bg text-chip-fg">
                   <CategoryIcon icon={cat.icon || cat.slug} className="h-5 w-5" />
                 </span>
-                <span className="line-clamp-2 text-xs font-semibold leading-[1.4] text-foreground">
+                <span className="line-clamp-2 text-[12px] font-semibold leading-[1.35] text-foreground">
                   {lang === "km" ? cat.name_km : cat.name_en}
                 </span>
               </Link>

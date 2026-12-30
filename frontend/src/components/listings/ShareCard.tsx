@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, Send, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
@@ -14,11 +14,11 @@ interface ShareCardProps {
 export function ShareCard({ title, canonicalPath }: ShareCardProps) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const [shareUrl, setShareUrl] = useState(canonicalPath);
 
-  const shareUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}${canonicalPath}`
-      : canonicalPath;
+  useEffect(() => {
+    setShareUrl(`${window.location.origin}${canonicalPath}`);
+  }, [canonicalPath]);
 
   const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(
     shareUrl

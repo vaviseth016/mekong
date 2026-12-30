@@ -465,7 +465,7 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
                           )}
                         </span>
                         {conv.last_message_at && (
-                          <span className="shrink-0 text-[11px] text-muted-foreground">
+                          <span className="shrink-0 text-xs text-muted-foreground">
                             {formatRelativeDate(conv.last_message_at, lang)}
                           </span>
                         )}
@@ -595,7 +595,7 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
               </div>
 
               {/* Pinned safety notice */}
-              <div className="flex items-center gap-2 border-b border-border bg-safety-bg px-3 py-2 sm:px-4 text-xs font-medium text-safety-fg shrink-0">
+              <div className="flex items-center gap-2 border-b border-warning-border/40 bg-warning-bg px-3 py-2 sm:px-4 text-xs font-medium text-warning-fg shrink-0">
                 <ShieldAlert className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span className="khmer-safe">{t.chat.safetyBar}</span>
               </div>
@@ -614,7 +614,7 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
                       type="button"
                       onClick={() => setReportOpen(false)}
                       aria-label={t.report.cancel}
-                      className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-btn hover:bg-muted"
+                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-btn hover:bg-muted"
                     >
                       <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                     </button>
@@ -711,7 +711,7 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
                         >
                           {msg.body}
                         </div>
-                        <span className="px-1 text-[11px] text-muted-foreground">
+                        <span className="px-1 text-xs text-muted-foreground">
                           {isMine ? t.chat.you : msg.sender_name} •{" "}
                           {formatRelativeDate(msg.created_at, lang)}
                         </span>
@@ -759,7 +759,7 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
                           type="button"
                           disabled={sending}
                           onClick={() => void sendText(qr)}
-                          className="inline-flex min-h-[36px] items-center rounded-chip border border-border bg-chip-bg px-3 py-1 text-xs font-semibold text-chip-fg hover:opacity-85 transition-opacity"
+                          className="inline-flex min-h-[44px] items-center rounded-chip border border-border bg-chip-bg px-3 py-1 text-xs font-semibold text-chip-fg hover:opacity-85 transition-opacity"
                         >
                           {qr}
                         </button>

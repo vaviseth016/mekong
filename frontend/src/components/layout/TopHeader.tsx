@@ -27,27 +27,29 @@ export function TopHeader({
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-header text-header-foreground shadow-sm">
-      <div className="mx-auto flex max-w-7xl items-center gap-2 sm:gap-3 px-3 sm:px-4 lg:px-6 py-2.5">
+      <div className="mx-auto flex max-w-7xl flex-wrap md:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-3 px-3 sm:px-4 lg:px-6 py-2 md:py-2.5">
         <Link
           href="/"
           className="inline-flex min-h-[44px] items-center gap-2 rounded-btn px-1 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={t.brand}
         >
           <MekongLogo size={36} label={t.brand} />
-          <span className="hidden sm:inline text-lg font-extrabold tracking-tight">
+          <span className="text-base sm:text-lg font-extrabold tracking-tight">
             {t.brand}
           </span>
         </Link>
 
-        <Suspense
-          fallback={
-            <div className="h-11 flex-1 min-w-0 rounded-btn border border-border-strong bg-card/60" />
-          }
-        >
-          <HeaderSearchBar locations={locations} />
-        </Suspense>
+        <div className="order-last basis-full md:order-none md:basis-auto md:flex-1 min-w-0">
+          <Suspense
+            fallback={
+              <div className="h-11 w-full rounded-btn border border-border-strong bg-card/60" />
+            }
+          >
+            <HeaderSearchBar locations={locations} />
+          </Suspense>
+        </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <ThemeModeToggle initialDark={initialDark} />
           <button
             type="button"

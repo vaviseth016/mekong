@@ -102,7 +102,7 @@ export function Footer() {
               <button
                 type="button"
                 onClick={toggleLang}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-chip border border-border bg-card px-3 py-1 text-xs font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-chip border border-border bg-card px-3 py-1 text-xs font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
               >
                 <Globe className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>{t.footer.switchLangLabel}</span>

@@ -170,7 +170,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
         className="flex w-full items-center rounded-btn border border-border-strong bg-card text-foreground overflow-hidden focus-within:ring-2 focus-within:ring-ring"
         role="search"
       >
-        <div className="relative hidden md:flex items-center border-r border-border pl-2.5 pr-1 shrink-0">
+        <div className="relative hidden lg:flex items-center border-r border-border pl-2.5 pr-1 shrink-0">
           <MapPin
             className="h-4 w-4 text-muted-foreground shrink-0"
             strokeWidth={1.75}

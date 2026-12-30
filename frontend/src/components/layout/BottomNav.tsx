@@ -26,9 +26,9 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur md:hidden pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur-md shadow-[0_-4px_16px_rgb(15_23_42/0.08)] md:hidden pb-[max(0.375rem,env(safe-area-inset-bottom))] [transform:translate3d(0,0,0)]"
     >
-      <div className="mx-auto flex max-w-lg items-center justify-between gap-2 px-2 py-1.5">
+      <div className="mx-auto flex max-w-lg items-center justify-between gap-1 sm:gap-2 px-1.5 sm:px-2 py-1.5">
         <Link
           href="/"
           className={cn(

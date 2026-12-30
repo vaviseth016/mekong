@@ -105,7 +105,7 @@ export function ListingFeedClient({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
         {items.map((item) => (
           <ListingCard key={item.id} listing={item} />
         ))}

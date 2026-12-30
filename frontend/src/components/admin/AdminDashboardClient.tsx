@@ -960,7 +960,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                 type="button"
                 onClick={() => setReportStatusFilter(f.value)}
                 className={cn(
-                  "inline-flex min-h-[36px] items-center rounded-chip px-3 py-1 text-xs font-semibold",
+                  "inline-flex min-h-[44px] items-center rounded-chip px-3 py-1 text-xs font-semibold",
                   reportStatusFilter === f.value
                     ? "bg-foreground text-background"
                     : "border border-border bg-card text-foreground hover:bg-muted"
@@ -1083,7 +1083,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                 type="button"
                 onClick={() => setBoostStatusFilter(f.value)}
                 className={cn(
-                  "inline-flex min-h-[36px] items-center rounded-chip px-3 py-1 text-xs font-semibold",
+                  "inline-flex min-h-[44px] items-center rounded-chip px-3 py-1 text-xs font-semibold",
                   boostStatusFilter === f.value
                     ? "bg-foreground text-background"
                     : "border border-border bg-card text-foreground hover:bg-muted"

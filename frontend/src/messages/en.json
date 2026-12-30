@@ -94,7 +94,7 @@
     "callSeller": "Call",
     "chatTelegram": "Telegram",
     "contactHiddenNotice": "Phone and Telegram are masked to protect seller privacy",
-    "noContactEnabled": "Seller has not enabled contact channels yet",
+    "noContactEnabled": "Seller accepts inquiries via in-app chat below",
     "safetyTitle": "Safety tips before buying",
     "safetyBody": "Never transfer a deposit before seeing and inspecting the item in person. Meet in a public place and request proof of ownership.",
     "edit": "Edit",
