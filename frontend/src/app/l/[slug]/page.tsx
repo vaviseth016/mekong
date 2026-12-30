@@ -21,8 +21,10 @@ import {
 import { getServerI18n } from "@/lib/i18n/server";
 import {
   formatJoinedDate,
+  formatKhr,
   formatPriceDisplay,
   formatRelativeDate,
+  formatUsd,
 } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -106,6 +108,17 @@ export default async function ListingDetailPage({
     detail.price_type,
     lang
   );
+  const hasDiscount = Boolean(
+    detail.price_type !== "free" &&
+      detail.discount_percent &&
+      detail.discount_percent >= 5 &&
+      detail.original_price_amount
+  );
+  const originalPriceFormatted = hasDiscount
+    ? detail.currency === "KHR"
+      ? formatKhr(detail.original_price_amount!)
+      : formatUsd(detail.original_price_amount!)
+    : null;
   const catName =
     lang === "km" ? detail.category.name_km : detail.category.name_en;
   const locName =
@@ -181,6 +194,16 @@ export default async function ListingDetailPage({
                 <span className="text-[22px] sm:text-[28px] font-extrabold leading-[1.3] text-price tabular-nums">
                   {price.primary}
                 </span>
+                {originalPriceFormatted && (
+                  <span className="text-base font-medium text-muted-foreground line-through tabular-nums">
+                    {originalPriceFormatted}
+                  </span>
+                )}
+                {hasDiscount && (
+                  <Badge variant="destructive" className="tabular-nums">
+                    -{detail.discount_percent}%
+                  </Badge>
+                )}
                 {price.secondary && (
                   <span className="text-sm font-medium text-muted-foreground tabular-nums">
                     {price.secondary}

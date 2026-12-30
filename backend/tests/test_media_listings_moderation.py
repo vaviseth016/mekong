@@ -235,6 +235,81 @@ def test_patch_anti_bait_and_switch_and_contact_privacy(make_user, ref_data):
 
 
 @pytest.mark.django_db
+def test_hybrid_discount_auto_price_drop_and_on_sale_filter(make_user, ref_data):
+    seller = make_user("sale@example.com", phone="+85512888999")
+    # 1. Invalid discounts rejected (<= price, < 5%, > 70%)
+    for bad_orig in ("80", "100", "102", "400"):
+        with pytest.raises(ValidationDomainError) as exc:
+            ListingLifecycleService.create_listing(
+                seller=seller,
+                category_id=ref_data["general"].id,
+                location_id=ref_data["pp"].id,
+                title=f"Bad Discount {bad_orig}",
+                description="Test",
+                price_amount="100",
+                original_price_amount=bad_orig,
+                currency="USD",
+            )
+        assert exc.value.code == "INVALID_DISCOUNT"
+
+    # 2. Valid explicit discount on create (15% off)
+    disc_item = ListingLifecycleService.create_listing(
+        seller=seller,
+        category_id=ref_data["general"].id,
+        location_id=ref_data["pp"].id,
+        title="Discounted Speaker",
+        description="On sale now",
+        price_amount="85",
+        original_price_amount="100",
+        currency="USD",
+    )
+    assert disc_item.discount_percent == 15
+    assert str(disc_item.original_price_amount) == "100.00"
+
+    # 3. Normal listing -> Auto Price-Drop when lowered via PATCH
+    normal_item = ListingLifecycleService.create_listing(
+        seller=seller,
+        category_id=ref_data["general"].id,
+        location_id=ref_data["pp"].id,
+        title="Normal Desk Lamp",
+        description="No discount yet",
+        price_amount="50",
+        currency="USD",
+    )
+    assert normal_item.discount_percent == 0
+    assert normal_item.original_price_amount is None
+
+    # Filter on_sale=true before price drop returns only disc_item
+    client = Client()
+    r1 = client.get("/api/v1/listings/?on_sale=true")
+    assert r1.status_code == 200
+    assert [i["id"] for i in r1.json()["items"]] == [str(disc_item.id)]
+
+    # Lower price by 20% -> Auto Price-Drop records original_price_amount=50, discount_percent=20
+    dropped = ListingLifecycleService.update_listing(
+        owner=seller,
+        listing_id=normal_item.id,
+        data={"price_amount": "40"},
+    )
+    assert dropped.discount_percent == 20
+    assert str(dropped.original_price_amount) == "50.00"
+    assert dropped.price_dropped_at is not None
+
+    r2 = client.get("/api/v1/listings/?on_sale=true")
+    assert r2.status_code == 200
+    assert {i["id"] for i in r2.json()["items"]} == {str(disc_item.id), str(normal_item.id)}
+
+    # Raising price back to original clears discount
+    restored = ListingLifecycleService.update_listing(
+        owner=seller,
+        listing_id=normal_item.id,
+        data={"price_amount": "50"},
+    )
+    assert restored.discount_percent == 0
+    assert restored.original_price_amount is None
+
+
+@pytest.mark.django_db
 def test_report_autohide_blocklist_and_immutable_audit_log(make_user, ref_data):
     mod = make_user("adminmod@example.com", role="moderator")
     seller = make_user("bad@example.com", phone="+85596777000", telegram="bad_scam")

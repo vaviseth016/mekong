@@ -87,6 +87,9 @@ export function PostListingWizard({
   const [title, setTitle] = useState(existing?.title ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [priceRaw, setPriceRaw] = useState(existing?.price_amount ?? "");
+  const [originalPriceRaw, setOriginalPriceRaw] = useState(
+    existing?.original_price_amount ?? ""
+  );
   const [currency, setCurrency] = useState<Currency>(
     existing?.currency ?? "USD"
   );
@@ -126,6 +129,7 @@ export function PostListingWizard({
       if (typeof d.title === "string") setTitle(d.title);
       if (typeof d.description === "string") setDescription(d.description);
       if (typeof d.priceRaw === "string") setPriceRaw(d.priceRaw);
+      if (typeof d.originalPriceRaw === "string") setOriginalPriceRaw(d.originalPriceRaw);
       if (d.currency === "USD" || d.currency === "KHR") setCurrency(d.currency);
       if (d.priceType === "fixed" || d.priceType === "negotiable" || d.priceType === "free") {
         setPriceType(d.priceType);
@@ -157,6 +161,7 @@ export function PostListingWizard({
           title,
           description,
           priceRaw,
+          originalPriceRaw,
           currency,
           priceType,
           condition,
@@ -174,6 +179,7 @@ export function PostListingWizard({
     title,
     description,
     priceRaw,
+    originalPriceRaw,
     currency,
     priceType,
     condition,
@@ -211,6 +217,22 @@ export function PostListingWizard({
 
   const normalizedPriceStr = normalizeNumericInput(priceRaw);
   const parsedPrice = parseFloat(normalizedPriceStr);
+  const normalizedOrigPriceStr = normalizeNumericInput(originalPriceRaw);
+  const parsedOrigPrice = parseFloat(normalizedOrigPriceStr);
+  const hasOrigPriceInput = priceType !== "free" && normalizedOrigPriceStr !== "";
+  const discountPreviewPct =
+    hasOrigPriceInput &&
+    Number.isFinite(parsedPrice) &&
+    parsedPrice > 0 &&
+    Number.isFinite(parsedOrigPrice) &&
+    parsedOrigPrice > parsedPrice
+      ? Math.round(((parsedOrigPrice - parsedPrice) / parsedOrigPrice) * 100)
+      : null;
+  const origPriceInvalid =
+    hasOrigPriceInput &&
+    (discountPreviewPct === null ||
+      discountPreviewPct < 5 ||
+      discountPreviewPct > 70);
   const khrBelowMin =
     priceType !== "free" &&
     currency === "KHR" &&
@@ -373,6 +395,9 @@ export function PostListingWizard({
         if (khrBelowMin) {
           return t.sell.khrMinWarning;
         }
+        if (origPriceInvalid) {
+          return t.sell.originalPriceInvalid;
+        }
       }
     }
     return null;
@@ -420,6 +445,11 @@ export function PostListingWizard({
         description: description.trim(),
         price_amount: priceType === "free" ? "0" : normalizedPriceStr || "0",
         currency,
+        ...(priceType !== "free" && normalizedOrigPriceStr
+          ? { original_price_amount: normalizedOrigPriceStr }
+          : mode === "edit" && existing?.original_price_amount
+          ? { clear_discount: true }
+          : {}),
         price_type: priceType,
         condition,
         allow_phone: allowPhone,
@@ -816,6 +846,44 @@ export function PostListingWizard({
               <p className="text-xs font-semibold text-primary tabular-nums">
                 {convertedPreview} (1 USD = {FX_KHR_PER_USD.toLocaleString()} ៛)
               </p>
+            )}
+
+            {priceType !== "free" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="sell-original-price">
+                  {t.sell.originalPriceLabel}
+                </Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="sell-original-price"
+                    type="text"
+                    inputMode="decimal"
+                    value={originalPriceRaw}
+                    onChange={(e) => setOriginalPriceRaw(e.target.value)}
+                    placeholder={currency === "KHR" ? "ឧ. 120000" : "ឧ. 100"}
+                    className="max-w-[220px] tabular-nums"
+                  />
+                  {discountPreviewPct !== null &&
+                    discountPreviewPct >= 5 &&
+                    discountPreviewPct <= 70 && (
+                      <span className="inline-flex items-center rounded-chip bg-destructive px-2.5 py-1 text-xs font-extrabold text-destructive-foreground tabular-nums">
+                        -{discountPreviewPct}%
+                      </span>
+                    )}
+                </div>
+                <p
+                  className={cn(
+                    "text-xs",
+                    origPriceInvalid
+                      ? "font-semibold text-destructive"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {origPriceInvalid
+                    ? t.sell.originalPriceInvalid
+                    : t.sell.originalPriceHint}
+                </p>
+              </div>
             )}
 
             {khrBelowMin && (

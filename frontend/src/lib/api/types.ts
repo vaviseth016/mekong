@@ -78,6 +78,9 @@ export interface ListingCardItem {
   price_amount: string;
   currency: Currency;
   price_normalized_usd: string;
+  original_price_amount?: string | null;
+  discount_percent?: number;
+  price_dropped_at?: string | null;
   price_type: PriceType;
   condition: ListingCondition;
   attributes: Record<string, unknown>;
@@ -127,6 +130,9 @@ export interface SearchSuggestListing {
   price_amount: string;
   currency: Currency;
   price_normalized_usd: string;
+  original_price_amount?: string | null;
+  discount_percent?: number;
+  price_dropped_at?: string | null;
   price_type: PriceType;
   location_km: string;
   location_en: string;

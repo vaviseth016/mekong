@@ -140,6 +140,7 @@ const KM_ERROR_BY_CODE: Record<string, string> = {
   INVALID_CATEGORY_SLUG: "Slug ប្រភេទទំនិញត្រូវប្រើអក្សរអង់គ្លេសតូច លេខ និង - ប៉ុណ្ណោះ។",
   INVALID_CATEGORY_PARENT: "ប្រភេទមេ (Parent Category) មិនត្រឹមត្រូវទេ។",
   INVALID_CATEGORY_NAME: "សូមបញ្ចូលឈ្មោះប្រភេទទំនិញទាំងភាសាខ្មែរ និងអង់គ្លេស។",
+  INVALID_DISCOUNT: "តម្លៃដើមត្រូវធំជាងតម្លៃលក់ និងបញ្ចុះចន្លោះ 5%–70%។",
   ADMIN_REQUIRED: "ត្រូវការសិទ្ធិ Super Admin ដើម្បីអនុវត្តសកម្មភាពនេះ។",
   EMAIL_REQUIRED: "គណនីនេះមិនមានអ៊ីមែលទេ។",
   CANNOT_SUSPEND_SELF: "អ្នកមិនអាចផ្អាកគណនីផ្ទាល់ខ្លួនរបស់អ្នកបានទេ។",

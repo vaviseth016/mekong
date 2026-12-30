@@ -107,6 +107,9 @@ class Listing(SoftDeletableModel, UUIDv7TimestampedModel):
     price_amount = models.DecimalField(max_digits=14, decimal_places=2)
     currency = models.CharField(max_length=3, choices=Currency.choices, default=Currency.USD)
     price_normalized_usd = models.DecimalField(max_digits=12, decimal_places=2, db_index=True)
+    original_price_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    discount_percent = models.PositiveSmallIntegerField(default=0, db_index=True)
+    price_dropped_at = models.DateTimeField(null=True, blank=True)
     price_type = models.CharField(max_length=16, choices=PriceType.choices, default=PriceType.FIXED)
     condition = models.CharField(max_length=16, choices=Condition.choices, default=Condition.USED)
 

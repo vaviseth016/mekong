@@ -32,6 +32,7 @@
     "loading": "កំពុងផ្ទុក...",
     "viewAll": "មើលទាំងអស់",
     "under50": "ក្រោម $50",
+    "onSale": "កំពុងបញ្ចុះតម្លៃ",
     "trustBadge": "ទីផ្សារ C2C ជួបប្រទះទិញដោយសុវត្ថិភាព"
   },
   "search": {
@@ -64,6 +65,7 @@
     "clearSearch": "សម្អាតពាក្យស្វែងរក",
     "suggestions": "ការណែនាំ",
     "priceType": "ប្រភេទតម្លៃ",
+    "onSaleOnly": "តែទំនិញកំពុងបញ្ចុះតម្លៃ",
     "popularSearches": "ពេញនិយម"
   },
   "listing": {
@@ -138,6 +140,9 @@
     "descriptionLabel": "ពិពណ៌នាលម្អិត",
     "descriptionPlaceholder": "បញ្ជាក់ស្ថានភាព ឯកសារ ឬព័ត៌មានបន្ថែម...",
     "priceLabel": "តម្លៃ",
+    "originalPriceLabel": "តម្លៃដើមមុនបញ្ចុះ (ស្រេចចិត្ត)",
+    "originalPriceHint": "បញ្ចូលតម្លៃដើមដើម្បីបង្ហាញផ្លាកបញ្ចុះតម្លៃ (៥%–៧០%) ឬទុកទទេ",
+    "originalPriceInvalid": "តម្លៃដើមត្រូវធំជាងតម្លៃលក់ និងបញ្ចុះចន្លោះ 5%–70%",
     "currencyLabel": "រូបិយប័ណ្ណ",
     "priceTypeLabel": "ប្រភេទតម្លៃ",
     "conditionLabel": "ស្ថានភាពទំនិញ",

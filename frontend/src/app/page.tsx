@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, MapPin, Tag } from "lucide-react";
+import { ArrowRight, MapPin, Percent, Tag } from "lucide-react";
 import { CategoryGridSection } from "@/components/listings/CategoryGridSection";
 import { ListingFeedClient } from "@/components/listings/ListingFeedClient";
 import {
@@ -49,6 +49,13 @@ export default async function HomePage() {
         aria-label="Quick filters"
         className="flex items-center gap-2 overflow-x-auto pb-1 -mx-3 px-3 sm:mx-0 sm:px-0"
       >
+        <Link
+          href="/search?on_sale=true"
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip border border-destructive/40 bg-destructive-soft px-3.5 py-1.5 text-xs font-bold text-destructive-soft-fg shadow-card transition-opacity hover:opacity-85"
+        >
+          <Percent className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <span>{t.home.onSale}</span>
+        </Link>
         {quickProvinces.map((prov) => (
           <Link
             key={prov.id}

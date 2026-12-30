@@ -28,6 +28,7 @@ interface FilterValues {
   max_price?: string;
   condition?: string;
   price_type?: string;
+  on_sale?: string;
   sort?: string;
 }
 
@@ -52,6 +53,7 @@ function FilterFormFields({
   const [maxPrice, setMaxPrice] = useState(current.max_price || "");
   const [condition, setCondition] = useState(current.condition || "");
   const [priceType, setPriceType] = useState(current.price_type || "");
+  const [onSale, setOnSale] = useState(current.on_sale === "true");
   const [sort, setSort] = useState(current.sort || "newest");
 
   useEffect(() => {
@@ -62,6 +64,7 @@ function FilterFormFields({
     setMaxPrice(current.max_price || "");
     setCondition(current.condition || "");
     setPriceType(current.price_type || "");
+    setOnSale(current.on_sale === "true");
     setSort(current.sort || "newest");
   }, [
     current.q,
@@ -71,6 +74,7 @@ function FilterFormFields({
     current.max_price,
     current.condition,
     current.price_type,
+    current.on_sale,
     current.sort,
   ]);
 
@@ -89,6 +93,7 @@ function FilterFormFields({
     if (normMax) qs.set("max_price", normMax);
     if (condition) qs.set("condition", condition);
     if (priceType) qs.set("price_type", priceType);
+    if (onSale) qs.set("on_sale", "true");
     if (sort && sort !== "newest") qs.set("sort", sort);
     const str = qs.toString();
     router.push(str ? `/search?${str}` : "/search");
@@ -103,6 +108,7 @@ function FilterFormFields({
     setMaxPrice("");
     setCondition("");
     setPriceType("");
+    setOnSale(false);
     setSort("newest");
     router.push("/search");
     onDone?.();
@@ -253,6 +259,20 @@ function FilterFormFields({
         </Select>
       </div>
 
+      <label
+        htmlFor="filter-on-sale"
+        className="flex min-h-[44px] items-center gap-2.5 rounded-card border border-border bg-muted/30 px-3 py-2 text-sm font-semibold text-foreground cursor-pointer"
+      >
+        <input
+          id="filter-on-sale"
+          type="checkbox"
+          checked={onSale}
+          onChange={(e) => setOnSale(e.target.checked)}
+          className="h-4 w-4 accent-destructive"
+        />
+        <span>{t.search.onSaleOnly}</span>
+      </label>
+
       <div className="flex gap-2 pt-2">
         <Button type="button" variant="outline" onClick={reset} className="flex-1">
           {t.search.resetFilters}
@@ -276,6 +296,7 @@ export function FilterSheet({ categories, locations, current }: FilterSheetProps
     current.max_price,
     current.condition,
     current.price_type,
+    current.on_sale === "true" ? "true" : "",
   ].filter(Boolean).length;
 
   return (

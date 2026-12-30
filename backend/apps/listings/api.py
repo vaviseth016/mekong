@@ -42,6 +42,7 @@ class ListingCreateIn(Schema):
     description: str = ""
     price_amount: str | float | int
     currency: str = "USD"
+    original_price_amount: str | float | int | None = None
     price_type: str = "fixed"
     condition: str = "used"
     allow_phone: bool = True
@@ -58,6 +59,8 @@ class ListingPatchIn(Schema):
     description: str | None = None
     price_amount: str | float | int | None = None
     currency: str | None = None
+    original_price_amount: str | float | int | None = None
+    clear_discount: bool = False
     price_type: str | None = None
     condition: str | None = None
     allow_phone: bool | None = None
@@ -101,6 +104,7 @@ def search_listings(
     currency: str = "USD",
     condition: str | None = None,
     price_type: str | None = None,
+    on_sale: bool = False,
     seller_id: UUID | None = None,
     sort: str = "newest",
     cursor: str | None = None,
@@ -115,6 +119,7 @@ def search_listings(
         currency=currency,
         condition=condition,
         price_type=price_type,
+        on_sale=on_sale,
         seller_id=str(seller_id) if seller_id else None,
         sort=sort,
         cursor=cursor,
@@ -240,6 +245,7 @@ def create_listing(request, payload: ListingCreateIn):
         description=payload.description,
         price_amount=payload.price_amount,
         currency=payload.currency,
+        original_price_amount=payload.original_price_amount,
         price_type=payload.price_type,
         condition=payload.condition,
         allow_phone=payload.allow_phone,

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { X } from "lucide-react";
+import { Percent, X } from "lucide-react";
 import { FilterSheet } from "@/components/listings/FilterSheet";
 import { ListingFeedClient } from "@/components/listings/ListingFeedClient";
 import { SaveSearchButton } from "@/components/listings/SaveSearchButton";
@@ -21,6 +21,7 @@ type SearchParams = Promise<{
   max_price?: string;
   condition?: string;
   price_type?: string;
+  on_sale?: string;
   sort?: string;
 }>;
 
@@ -38,6 +39,7 @@ export async function generateMetadata({
       sp.max_price ||
       sp.condition ||
       sp.price_type ||
+      sp.on_sale === "true" ||
       (sp.sort && sp.sort !== "newest")
   );
   return {
@@ -66,6 +68,7 @@ export default async function SearchPage({
       max_price: sp.max_price,
       condition: sp.condition,
       price_type: sp.price_type,
+      on_sale: sp.on_sale === "true" ? "true" : undefined,
       sort: sortMode,
       limit: 20,
     }),
@@ -115,6 +118,12 @@ export default async function SearchPage({
     activeFilters.push({
       key: "price_type",
       label: priceTypeLabelMap[sp.price_type] || sp.price_type,
+    });
+  }
+  if (sp.on_sale === "true") {
+    activeFilters.push({
+      key: "on_sale",
+      label: t.home.onSale,
     });
   }
 
@@ -183,6 +192,7 @@ export default async function SearchPage({
                 max_price: sp.max_price,
                 condition: sp.condition,
                 price_type: sp.price_type,
+                on_sale: sp.on_sale === "true" ? "true" : undefined,
                 sort: sortMode !== "newest" ? sortMode : undefined,
               }}
               defaultName={activeFilters.map((f) => f.label).join(" • ")}
@@ -214,6 +224,19 @@ export default async function SearchPage({
                 {opt.label}
               </Link>
             ))}
+            <Link
+              href={buildUrl({
+                on_sale: sp.on_sale === "true" ? undefined : "true",
+              })}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-chip border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                sp.on_sale === "true"
+                  ? "border-destructive bg-destructive text-destructive-foreground"
+                  : "border-destructive/40 bg-destructive-soft text-destructive-soft-fg hover:opacity-85"
+              }`}
+            >
+              <Percent className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>{t.home.onSale}</span>
+            </Link>
           </div>
 
           <ListingFeedClient
@@ -229,6 +252,7 @@ export default async function SearchPage({
               max_price: sp.max_price,
               condition: sp.condition,
               price_type: sp.price_type,
+              on_sale: sp.on_sale === "true" ? "true" : undefined,
               sort: sortMode,
             }}
           />

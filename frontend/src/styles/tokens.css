@@ -102,7 +102,7 @@
   --ch-primary: var(--primitive-teal-700);
   --ch-primary-hover: var(--primitive-teal-800);
   --ch-primary-foreground: var(--primitive-white);
-  --ch-price: var(--primitive-teal-700);
+  --ch-price: var(--primitive-red-600);
 
   --ch-cta: var(--primitive-amber-700);
   --ch-cta-hover: var(--primitive-amber-800);
@@ -167,7 +167,7 @@
   --ch-primary: var(--primitive-teal-300);
   --ch-primary-hover: var(--primitive-teal-250);
   --ch-primary-foreground: var(--primitive-teal-950);
-  --ch-price: var(--primitive-teal-300);
+  --ch-price: var(--primitive-red-400);
 
   --ch-cta: var(--primitive-amber-500);
   --ch-cta-hover: var(--primitive-amber-400);

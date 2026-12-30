@@ -32,6 +32,7 @@
     "loading": "Loading...",
     "viewAll": "View all",
     "under50": "Under $50",
+    "onSale": "On Sale",
     "trustBadge": "Trust-first C2C classifieds"
   },
   "search": {
@@ -64,6 +65,7 @@
     "clearSearch": "Clear search",
     "suggestions": "Suggestions",
     "priceType": "Price type",
+    "onSaleOnly": "On sale / price drops only",
     "popularSearches": "Popular"
   },
   "listing": {
@@ -138,6 +140,9 @@
     "descriptionLabel": "Description",
     "descriptionPlaceholder": "Describe condition, documents, and extra details...",
     "priceLabel": "Price",
+    "originalPriceLabel": "Original price before discount (optional)",
+    "originalPriceHint": "Enter a higher original price to show a discount badge (5%–70%), or leave blank",
+    "originalPriceInvalid": "Original price must be higher with a 5%–70% discount",
     "currencyLabel": "Currency",
     "priceTypeLabel": "Price type",
     "conditionLabel": "Condition",

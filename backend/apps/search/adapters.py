@@ -29,6 +29,7 @@ class SearchQuery:
     currency: str = "USD"
     condition: str | None = None
     price_type: str | None = None
+    on_sale: bool = False
     seller_id: str | None = None
     sort: str = "newest"
     cursor: str | None = None
@@ -118,6 +119,9 @@ class DatabaseSearchAdapter:
 
         if query.price_type and query.price_type in Listing.PriceType.values:
             qs = qs.filter(price_type=query.price_type)
+
+        if query.on_sale:
+            qs = qs.filter(discount_percent__gt=0)
 
         # Multi-currency normalized price filtering (A-02) with Khmer digit folding & safe parsing
         if query.min_price is not None and str(query.min_price).strip() != "":

@@ -143,6 +143,29 @@ class ListingLifecycleService:
                 code="PROHIBITED_CONTENT",
             )
 
+    @staticmethod
+    def _resolve_discount(
+        price_amount: Decimal,
+        currency: str,
+        price_type: str,
+        raw_original,
+    ) -> tuple[Decimal | None, int]:
+        if price_type == Listing.PriceType.FREE or raw_original is None or str(raw_original).strip() == "":
+            return None, 0
+        orig = Money.parse(raw_original, currency)
+        if orig.amount <= price_amount:
+            raise ValidationDomainError(
+                "Original price must be greater than current price.",
+                code="INVALID_DISCOUNT",
+            )
+        pct = int(round(((orig.amount - price_amount) / orig.amount) * Decimal("100")))
+        if pct < 5 or pct > 70:
+            raise ValidationDomainError(
+                "Discount must be between 5% and 70%.",
+                code="INVALID_DISCOUNT",
+            )
+        return orig.amount, pct
+
     @classmethod
     @transaction.atomic
     def create_listing(
@@ -155,6 +178,7 @@ class ListingLifecycleService:
         description: str,
         price_amount: str | int | float | Decimal,
         currency: str,
+        original_price_amount: str | int | float | Decimal | None = None,
         price_type: str = "fixed",
         condition: str = "used",
         allow_phone: bool = True,
@@ -192,6 +216,12 @@ class ListingLifecycleService:
             price_type=price_type,
             root_category_slug=root_cat.slug,
         )
+        orig_amount, discount_pct = cls._resolve_discount(
+            money.amount,
+            money.currency,
+            price_type,
+            original_price_amount,
+        )
 
         if publish:
             cls._ensure_publishable_seller(locked_seller, allow_phone, allow_telegram)
@@ -218,6 +248,8 @@ class ListingLifecycleService:
             price_amount=money.amount,
             currency=money.currency,
             price_normalized_usd=price_usd,
+            original_price_amount=orig_amount,
+            discount_percent=discount_pct,
             price_type=price_type,
             condition=condition,
             allow_phone=allow_phone,
@@ -271,6 +303,8 @@ class ListingLifecycleService:
 
         old_title = listing.title
         old_price_usd = listing.price_normalized_usd
+        old_price_amount = listing.price_amount
+        old_currency = listing.currency
         was_published = listing.published_at is not None
 
         new_category = listing.category
@@ -317,6 +351,56 @@ class ListingLifecycleService:
             root_category_slug=root_cat.slug,
         )
 
+        # Hybrid Discount (Model 3): explicit original_price_amount OR automatic real price-drop
+        new_orig_amount = listing.original_price_amount
+        new_discount_pct = listing.discount_percent
+        new_price_dropped_at = listing.price_dropped_at
+        if new_price_type == Listing.PriceType.FREE or data.get("clear_discount"):
+            new_orig_amount = None
+            new_discount_pct = 0
+            new_price_dropped_at = None
+        elif "original_price_amount" in data:
+            raw_orig = data["original_price_amount"]
+            if raw_orig is None or str(raw_orig).strip() == "":
+                new_orig_amount = None
+                new_discount_pct = 0
+                new_price_dropped_at = None
+            else:
+                new_orig_amount, new_discount_pct = cls._resolve_discount(
+                    money.amount,
+                    money.currency,
+                    new_price_type,
+                    raw_orig,
+                )
+        else:
+            if was_published and money.currency == old_currency and money.amount < old_price_amount:
+                base_orig = listing.original_price_amount or old_price_amount
+                pct = int(round(((base_orig - money.amount) / base_orig) * Decimal("100")))
+                if 5 <= pct <= 70:
+                    new_orig_amount = base_orig
+                    new_discount_pct = pct
+                    new_price_dropped_at = timezone.now()
+                else:
+                    new_orig_amount = None
+                    new_discount_pct = 0
+            elif listing.original_price_amount is not None:
+                if money.currency != old_currency or money.amount >= listing.original_price_amount:
+                    new_orig_amount = None
+                    new_discount_pct = 0
+                    new_price_dropped_at = None
+                else:
+                    pct = int(
+                        round(
+                            ((listing.original_price_amount - money.amount) / listing.original_price_amount)
+                            * Decimal("100")
+                        )
+                    )
+                    if 5 <= pct <= 70:
+                        new_discount_pct = pct
+                    else:
+                        new_orig_amount = None
+                        new_discount_pct = 0
+
         new_allow_phone = data["allow_phone"] if "allow_phone" in data and data["allow_phone"] is not None else listing.allow_phone
         new_allow_tg = data["allow_telegram"] if "allow_telegram" in data and data["allow_telegram"] is not None else listing.allow_telegram
         new_attrs = validate_category_attributes(
@@ -350,6 +434,9 @@ class ListingLifecycleService:
         listing.price_amount = money.amount
         listing.currency = money.currency
         listing.price_normalized_usd = new_price_usd
+        listing.original_price_amount = new_orig_amount
+        listing.discount_percent = new_discount_pct
+        listing.price_dropped_at = new_price_dropped_at
         listing.price_type = new_price_type
         listing.condition = new_condition
         listing.allow_phone = new_allow_phone

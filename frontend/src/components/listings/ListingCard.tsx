@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { bffFetch, ApiClientError } from "@/lib/api/client";
 import type { ListingCardItem } from "@/lib/api/types";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
-import { cn, extractSmartSpecChips, formatPriceDisplay } from "@/lib/utils";
+import { cn, extractSmartSpecChips, formatKhr, formatPriceDisplay, formatUsd } from "@/lib/utils";
 
 interface ListingCardProps {
   listing: ListingCardItem;
@@ -29,6 +29,18 @@ export function ListingCard({ listing, showStatusBadge = false }: ListingCardPro
     listing.price_type,
     lang
   );
+  const hasDiscount = Boolean(
+    listing.price_type !== "free" &&
+      listing.discount_percent &&
+      listing.discount_percent >= 5 &&
+      listing.original_price_amount
+  );
+  const originalPriceFormatted = hasDiscount
+    ? listing.currency === "KHR"
+      ? formatKhr(listing.original_price_amount!)
+      : formatUsd(listing.original_price_amount!)
+    : null;
+
   const chips = extractSmartSpecChips(listing.attributes);
   const locationName =
     lang === "km" ? listing.location.name_km : listing.location.name_en;
@@ -95,6 +107,12 @@ export function ListingCard({ listing, showStatusBadge = false }: ListingCardPro
             </div>
           )}
 
+          {hasDiscount && listing.status === "active" && (
+            <span className="absolute bottom-2 left-2 inline-flex items-center rounded-chip bg-destructive px-2 py-0.5 text-xs font-extrabold text-destructive-foreground shadow-sm tabular-nums">
+              -{listing.discount_percent}%
+            </span>
+          )}
+
           {showStatusBadge && listing.status !== "active" && listing.status !== "sold" && (
             <div className="absolute left-2 top-2">
               <Badge variant="warning">
@@ -113,6 +131,11 @@ export function ListingCard({ listing, showStatusBadge = false }: ListingCardPro
             <span className="text-[15px] sm:text-base font-extrabold leading-[1.3] text-price tabular-nums">
               {price.primary}
             </span>
+            {originalPriceFormatted && (
+              <span className="text-xs text-muted-foreground line-through tabular-nums">
+                {originalPriceFormatted}
+              </span>
+            )}
             {price.secondary && (
               <span className="text-xs text-muted-foreground tabular-nums">
                 {price.secondary}
