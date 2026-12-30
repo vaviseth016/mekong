@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 export const INTERNAL_API_ORIGIN = (
   process.env.INTERNAL_API_ORIGIN || "http://127.0.0.1:8000"
@@ -9,6 +9,17 @@ export const ACCESS_COOKIE = "mekong_access";
 export const REFRESH_COOKIE = "mekong_refresh";
 
 const IS_PROD = process.env.NODE_ENV === "production";
+
+export function getForwardedIpHeaders(req: NextRequest): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const cfIp = req.headers.get("cf-connecting-ip");
+  const xff = req.headers.get("x-forwarded-for");
+  const realIp = req.headers.get("x-real-ip");
+  if (cfIp) headers["CF-Connecting-IP"] = cfIp;
+  if (xff) headers["X-Forwarded-For"] = xff;
+  else if (realIp) headers["X-Forwarded-For"] = realIp;
+  return headers;
+}
 
 export function applySessionCookies(
   res: NextResponse,

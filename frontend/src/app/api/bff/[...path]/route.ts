@@ -5,8 +5,11 @@ import {
   REFRESH_COOKIE,
   applySessionCookies,
   clearSessionCookies,
+  getForwardedIpHeaders,
   safeParseJson,
 } from "@/lib/api/bff";
+
+export const maxDuration = 60;
 
 async function proxyRequest(
   req: NextRequest,
@@ -37,8 +40,13 @@ async function proxyRequest(
     rawBody = await req.arrayBuffer();
   }
 
+  const forwardedIpHeaders = getForwardedIpHeaders(req);
+
   const doFetch = (token?: string) => {
     const headers = new Headers();
+    for (const [key, val] of Object.entries(forwardedIpHeaders)) {
+      headers.set(key, val);
+    }
     if (token) headers.set("Authorization", `Bearer ${token}`);
     if (isBodyMethod && contentType) {
       headers.set("Content-Type", contentType);

@@ -170,10 +170,20 @@ export interface RevealContactResponse {
   telegram_url?: string | null;
 }
 
-export interface ApiErrorPayload {
-  error?: string;
+export interface NestedApiError {
   code?: string;
-  detail?: string | Array<{ msg?: string; loc?: string[] }>;
+  message?: string;
+  details?:
+    | string[]
+    | Record<string, string[] | string>
+    | Array<{ msg?: string; loc?: Array<string | number> }>;
+}
+
+export interface ApiErrorPayload {
+  error?: string | NestedApiError;
+  code?: string;
+  message?: string;
+  detail?: string | Array<{ msg?: string; loc?: Array<string | number> }>;
 }
 
 export interface TelegramLinkResponse {

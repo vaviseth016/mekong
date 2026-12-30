@@ -83,3 +83,48 @@ def test_parse_database_url_preserves_neon_ssl_options():
     assert cfg["NAME"] == "neondb"
     assert cfg["HOST"] == "ep-demo.ap-southeast-1.aws.neon.tech"
     assert cfg["OPTIONS"] == {"sslmode": "require", "channel_binding": "require"}
+
+
+def test_email_adapter_selection_and_resend_request():
+    import json
+    from unittest.mock import MagicMock, patch
+
+    from apps.common.adapters import (
+        ConsoleEmailAdapter,
+        ResendEmailAdapter,
+        SmtpEmailAdapter,
+        get_email_adapter,
+    )
+
+    with override_settings(EMAIL_ADAPTER_BACKEND="console"):
+        assert isinstance(get_email_adapter(), ConsoleEmailAdapter)
+
+    with override_settings(EMAIL_ADAPTER_BACKEND="smtp"):
+        assert isinstance(get_email_adapter(), SmtpEmailAdapter)
+
+    with override_settings(
+        EMAIL_ADAPTER_BACKEND="resend",
+        RESEND_API_KEY="re_test_key_123",
+        DEFAULT_FROM_EMAIL="Mekong <noreply@mekong.app>",
+    ):
+        adapter = get_email_adapter()
+        assert isinstance(adapter, ResendEmailAdapter)
+        mock_resp = MagicMock()
+        mock_resp.status = 200
+        mock_resp.__enter__.return_value = mock_resp
+        mock_resp.__exit__.return_value = False
+        with patch("urllib.request.urlopen", return_value=mock_resp) as mock_open:
+            adapter.send("buyer@example.com", "Verify", "Hello Mekong")
+            mock_open.assert_called_once()
+            req = mock_open.call_args.args[0]
+            assert req.full_url == "https://api.resend.com/emails"
+            assert req.get_method() == "POST"
+            assert req.get_header("Authorization") == "Bearer re_test_key_123"
+            assert req.get_header("Content-type") == "application/json"
+            body = json.loads(req.data.decode("utf-8"))
+            assert body == {
+                "from": "Mekong <noreply@mekong.app>",
+                "to": ["buyer@example.com"],
+                "subject": "Verify",
+                "text": "Hello Mekong",
+            }

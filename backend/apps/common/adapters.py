@@ -63,6 +63,40 @@ class SmtpEmailAdapter:
         send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [to_email], fail_silently=False)
 
 
+class ResendEmailAdapter:
+    """Transactional email adapter via Resend HTTP API (stdlib urllib, zero extra deps)."""
+
+    API_URL = "https://api.resend.com/emails"
+
+    def __init__(self, api_key: str, from_email: str) -> None:
+        self.api_key = api_key
+        self.from_email = from_email
+
+    def send(self, to_email: str, subject: str, body: str) -> None:
+        if not self.api_key:
+            raise RuntimeError("RESEND_API_KEY is not configured.")
+        payload = json.dumps(
+            {
+                "from": self.from_email,
+                "to": [to_email],
+                "subject": subject,
+                "text": body,
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            self.API_URL,
+            data=payload,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            if resp.status >= 400:
+                raise RuntimeError(f"Resend API failed with status {resp.status}")
+
+
 class ConsoleAlertAdapter:
     def notify(self, title: str, message: str, *, metadata: dict | None = None) -> None:
         logger.warning("[AdminAlert] %s | %s | meta=%s", title, message, metadata or {})
@@ -99,7 +133,13 @@ def get_captcha_adapter() -> CaptchaAdapter:
 
 
 def get_email_adapter() -> EmailAdapter:
-    if getattr(settings, "EMAIL_ADAPTER_BACKEND", "console") in {"smtp", "transactional"}:
+    backend = getattr(settings, "EMAIL_ADAPTER_BACKEND", "console")
+    if backend == "resend":
+        return ResendEmailAdapter(
+            getattr(settings, "RESEND_API_KEY", ""),
+            getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@mekong.app"),
+        )
+    if backend in {"smtp", "transactional"}:
         return SmtpEmailAdapter()
     return ConsoleEmailAdapter()
 

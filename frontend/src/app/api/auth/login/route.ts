@@ -2,16 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   API_V1_BASE,
   applySessionCookies,
+  getForwardedIpHeaders,
   safeParseJson,
   stripTokensFromSessionPayload,
 } from "@/lib/api/bff";
+
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   const body = await req.text();
   try {
     const upstream = await fetch(`${API_V1_BASE}/auth/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...getForwardedIpHeaders(req),
+      },
       body: body || "{}",
       cache: "no-store",
     });

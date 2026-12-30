@@ -3,21 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { PasskeyLoginButton } from "@/components/auth/PasskeyLoginButton";
 import { TelegramLoginWidget } from "@/components/auth/TelegramLoginWidget";
 import { MekongLogo } from "@/components/brand/MekongLogo";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { ApiClientError, authPost } from "@/lib/api/client";
+import { authPost, localizeApiError } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 
 export default function LoginPage() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,7 +31,7 @@ export default function LoginPage() {
       router.push("/me/profile");
       router.refresh();
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Login failed.");
+      setError(localizeApiError(err, lang, "Login failed."));
     } finally {
       setLoading(false);
     }
@@ -60,14 +61,29 @@ export default function LoginPage() {
         </div>
         <div>
           <Label htmlFor="login-password">{t.auth.password}</Label>
-          <Input
-            id="login-password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+          <div className="relative">
+            <Input
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className="pr-12"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
+              className="absolute right-0 top-0 inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
 
         <div className="flex justify-end">

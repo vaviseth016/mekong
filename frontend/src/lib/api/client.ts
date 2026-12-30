@@ -1,29 +1,166 @@
-import type { ApiErrorPayload, PrivateUser } from "./types";
+import type { ApiErrorPayload, NestedApiError, PrivateUser } from "./types";
 
 export class ApiClientError extends Error {
   status: number;
   code: string;
+  details?: unknown;
 
-  constructor(message: string, status: number, code = "API_ERROR") {
+  constructor(
+    message: string,
+    status: number,
+    code = "API_ERROR",
+    details?: unknown
+  ) {
     super(message);
     this.name = "ApiClientError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
+function isNestedError(value: unknown): value is NestedApiError {
+  return typeof value === "object" && value !== null;
+}
+
+function formatErrorDetails(details: unknown): string | null {
+  if (Array.isArray(details) && details.length > 0) {
+    const strItems = details.filter(
+      (item): item is string => typeof item === "string" && Boolean(item.trim())
+    );
+    if (strItems.length > 0) {
+      return strItems.join(" ");
+    }
+    const objItem = details.find(
+      (item): item is { msg?: string } =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as { msg?: unknown }).msg === "string" &&
+        Boolean((item as { msg: string }).msg.trim())
+    );
+    if (objItem?.msg) return objItem.msg;
+  } else if (details && typeof details === "object") {
+    const parts: string[] = [];
+    for (const val of Object.values(details as Record<string, unknown>)) {
+      if (typeof val === "string" && val.trim()) {
+        parts.push(val.trim());
+      } else if (Array.isArray(val)) {
+        for (const item of val) {
+          if (typeof item === "string" && item.trim()) parts.push(item.trim());
+        }
+      }
+    }
+    if (parts.length > 0) return parts.join(" ");
+  }
+  return null;
+}
+
+function extractErrorDetails(payload: ApiErrorPayload): unknown {
+  if (isNestedError(payload.error) && payload.error.details !== undefined) {
+    return payload.error.details;
+  }
+  if (Array.isArray(payload.detail)) {
+    return payload.detail;
+  }
+  return undefined;
+}
+
+function extractErrorCode(payload: ApiErrorPayload, fallback: string): string {
+  if (
+    isNestedError(payload.error) &&
+    typeof payload.error.code === "string" &&
+    payload.error.code.trim()
+  ) {
+    return payload.error.code;
+  }
+  if (typeof payload.code === "string" && payload.code.trim()) {
+    return payload.code;
+  }
+  return fallback;
+}
+
 function extractErrorMessage(payload: ApiErrorPayload, fallback: string): string {
+  if (isNestedError(payload.error)) {
+    const fromDetails = formatErrorDetails(payload.error.details);
+    if (fromDetails) return fromDetails;
+    if (typeof payload.error.message === "string" && payload.error.message.trim()) {
+      return payload.error.message;
+    }
+  }
   if (typeof payload.error === "string" && payload.error.trim()) {
     return payload.error;
+  }
+  if (typeof payload.message === "string" && payload.message.trim()) {
+    return payload.message;
   }
   if (typeof payload.detail === "string" && payload.detail.trim()) {
     return payload.detail;
   }
   if (Array.isArray(payload.detail) && payload.detail.length > 0) {
-    const first = payload.detail[0];
-    if (first?.msg) return first.msg;
+    const fromDetail = formatErrorDetails(payload.detail);
+    if (fromDetail) return fromDetail;
   }
   return fallback;
+}
+
+const KM_ERROR_BY_CODE: Record<string, string> = {
+  EMAIL_TAKEN: "អ៊ីមែលនេះត្រូវបានចុះឈ្មោះរួចហើយ។ សូមចូលគណនី ឬប្រើអ៊ីមែលផ្សេង។",
+  INVALID_EMAIL: "អ៊ីមែលមិនត្រឹមត្រូវទេ។ សូមពិនិត្យម្តងទៀត។",
+  INVALID_DISPLAY_NAME: "សូមបញ្ចូលឈ្មោះបង្ហាញឱ្យបានត្រឹមត្រូវ។",
+  INVALID_PHONE:
+    "លេខទូរស័ព្ទកម្ពុជាមិនត្រឹមត្រូវទេ។ ឧទាហរណ៍៖ 012345678 ឬ +85512345678។",
+  INVALID_TELEGRAM:
+    "ឈ្មោះ Telegram មិនត្រឹមត្រូវទេ។ ប្រើអក្សរឡាតាំង លេខ ឬ _ (5-32 តួអក្សរ ផ្តើមដោយអក្សរ)។",
+  TOS_REQUIRED: "សូមគូសយល់ព្រមតាមលក្ខខណ្ឌប្រើប្រាស់ជាមុនសិន។",
+  CAPTCHA_FAILED: "ការផ្ទៀងផ្ទាត់សុវត្ថិភាព (Captcha) បរាជ័យ។ សូមសាកល្បងម្តងទៀត។",
+  IDENTIFIER_BLOCKED: "ព័ត៌មាននេះត្រូវបានហាមឃាត់មិនឱ្យប្រើប្រាស់ទេ។",
+  INVALID_CREDENTIALS: "អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ។",
+  LOGIN_RATE_LIMITED: "អ្នកបានព្យាយាមចូលខុសច្រើនដង។ សូមរង់ចាំបន្តិចហើយសាកល្បងម្តងទៀត។",
+  ACCOUNT_SUSPENDED: "គណនីនេះត្រូវបានផ្អាកបណ្ដោះអាសន្ន។",
+  IDENTITY_NOT_VERIFIED: "សូមផ្ទៀងផ្ទាត់អ៊ីមែល ឬ Telegram របស់អ្នកជាមុនសិន។",
+  CONTACT_METHOD_REQUIRED:
+    "សូមបន្ថែមលេខទូរស័ព្ទ ឬ Telegram ក្នុងគណនី និងបើកយ៉ាងតិចមួយ។",
+  INVALID_VERIFY_TOKEN: "តំណផ្ទៀងផ្ទាត់មិនត្រឹមត្រូវ ឬផុតកំណត់ហើយ។",
+  INVALID_RESET_TOKEN: "តំណប្តូរពាក្យសម្ងាត់មិនត្រឹមត្រូវ ឬផុតកំណត់ហើយ។",
+  UPSTREAM_UNAVAILABLE:
+    "ម៉ាស៊ីនបម្រើកំពុងភ្ជាប់ឡើងវិញ។ សូមរង់ចាំប៉ុន្មានវិនាទី ហើយសាកល្បងម្តងទៀត។",
+};
+
+function translatePasswordValidationKm(raw: string): string | null {
+  const lower = raw.toLowerCase();
+  const translated: string[] = [];
+  if (lower.includes("too short")) {
+    translated.push("ពាក្យសម្ងាត់ត្រូវមានយ៉ាងតិច 8 តួអក្សរ។");
+  }
+  if (lower.includes("entirely numeric")) {
+    translated.push("ពាក្យសម្ងាត់មិនអាចជាលេខសុទ្ធទេ (សូមបញ្ចូលអក្សរផង)។");
+  }
+  if (lower.includes("too common")) {
+    translated.push("ពាក្យសម្ងាត់នេះងាយស្រួលទាយពេក សូមប្រើពាក្យសម្ងាត់រឹងមាំជាងនេះ។");
+  }
+  if (lower.includes("too similar")) {
+    translated.push("ពាក្យសម្ងាត់មិនអាចស្រដៀងនឹងឈ្មោះ ឬអ៊ីមែលរបស់អ្នកពេកទេ។");
+  }
+  return translated.length > 0 ? translated.join(" ") : null;
+}
+
+export function localizeApiError(
+  err: unknown,
+  lang: "km" | "en",
+  fallback: string
+): string {
+  if (!(err instanceof ApiClientError)) {
+    return fallback;
+  }
+  if (lang === "km") {
+    const mapped = KM_ERROR_BY_CODE[err.code];
+    if (mapped) return mapped;
+    if (err.code === "VALIDATION_ERROR") {
+      const pwMsg = translatePasswordValidationKm(err.message);
+      if (pwMsg) return pwMsg;
+    }
+  }
+  return err.message || fallback;
 }
 
 // Refresh Singleton Lock — prevents parallel 401 calls from triggering
@@ -89,7 +226,8 @@ export async function bffFetch<T>(
     throw new ApiClientError(
       extractErrorMessage(errPayload, `Request failed (${res.status})`),
       res.status,
-      errPayload.code || "HTTP_ERROR"
+      extractErrorCode(errPayload, "HTTP_ERROR"),
+      extractErrorDetails(errPayload)
     );
   }
 
@@ -128,7 +266,8 @@ export async function authPost<T>(
     throw new ApiClientError(
       extractErrorMessage(errPayload, `Request failed (${res.status})`),
       res.status,
-      errPayload.code || "AUTH_ERROR"
+      extractErrorCode(errPayload, "AUTH_ERROR"),
+      extractErrorDetails(errPayload)
     );
   }
   return data as unknown as T;

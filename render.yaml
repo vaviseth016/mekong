@@ -51,7 +51,9 @@ services:
       - key: TURNSTILE_SECRET_KEY
         value: ""
       - key: EMAIL_BACKEND
-        value: console # switch to "smtp" with Resend/Brevo creds when ready
+        value: console # console | resend | smtp
+      - key: RESEND_API_KEY
+        sync: false # optional: Resend API key when EMAIL_BACKEND=resend
       - key: DEFAULT_FROM_EMAIL
         value: no-reply@mekong.app
       - key: ADMIN_ALERT_BACKEND
