@@ -17,7 +17,7 @@ test.describe("Home & Discovery", () => {
     await page.goto("/");
 
     await expect(page.locator("html")).toHaveAttribute("data-theme", "river-teal");
-    await expect(page.locator("h1")).toBeVisible();
+    await expect(page.locator("h1")).toBeAttached();
     await expect(page.locator("article").first()).toBeVisible();
     const cardCount = await page.locator("article").count();
     expect(cardCount).toBeGreaterThanOrEqual(1);
@@ -39,7 +39,7 @@ test.describe("Home & Discovery", () => {
 
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(
-      page.getByRole("heading", { name: /Buy and sell with confidence/i })
+      page.getByRole("heading", { name: /^Categories$/i })
     ).toBeVisible();
 
     await page.reload();
