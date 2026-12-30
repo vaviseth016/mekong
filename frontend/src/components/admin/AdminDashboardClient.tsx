@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
+  BadgeCheck,
   Ban,
   Bell,
   CheckCircle2,
@@ -12,10 +13,15 @@ import {
   Link2,
   Loader2,
   Mail,
+  MessageCircle,
+  Package,
   RefreshCw,
+  Search,
   Send,
   Shield,
+  ShieldCheck,
   Trash2,
+  Users,
   XCircle,
   Zap,
 } from "lucide-react";
@@ -23,20 +29,23 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { bffFetch, localizeApiError } from "@/lib/api/client";
 import type {
   AdminAuditLogItem,
   AdminBlocklistItem,
   AdminIntegrationsStatus,
+  AdminListingItem,
   AdminOverview,
   AdminReportItem,
+  AdminUserItem,
   BoostOrderItem,
   PrivateUser,
 } from "@/lib/api/types";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
-import { cn } from "@/lib/utils";
+import { cn, formatJoinedDate } from "@/lib/utils";
 
-type AdminTab = "overview" | "reports" | "boosts" | "blocklist";
+type AdminTab = "overview" | "users" | "listings" | "reports" | "boosts" | "blocklist";
 
 interface AdminDashboardClientProps {
   adminUser: PrivateUser;
@@ -44,73 +53,123 @@ interface AdminDashboardClientProps {
 
 export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
   const { lang, t } = useI18n();
+  const isSuperAdmin = adminUser.role === "admin";
   const [tab, setTab] = useState<AdminTab>("overview");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [integrations, setIntegrations] = useState<AdminIntegrationsStatus | null>(null);
-  const [integrationMsg, setIntegrationMsg] = useState<string | null>(null);
   const [integrationBusy, setIntegrationBusy] = useState<string | null>(null);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogItem[]>([]);
-  const [reports, setReports] = useState<AdminReportItem[]>([]);
-  const [boosts, setBoosts] = useState<BoostOrderItem[]>([]);
-  const [blocklist, setBlocklist] = useState<AdminBlocklistItem[]>([]);
+  const [logSearch, setLogSearch] = useState("");
 
+  const [users, setUsers] = useState<AdminUserItem[]>([]);
+  const [userSearch, setUserSearch] = useState("");
+  const [userRoleFilter, setUserRoleFilter] = useState("all");
+  const [userStatusFilter, setUserStatusFilter] = useState("all");
+
+  const [listings, setListings] = useState<AdminListingItem[]>([]);
+  const [listingSearch, setListingSearch] = useState("");
+  const [listingStatusFilter, setListingStatusFilter] = useState("all");
+
+  const [reports, setReports] = useState<AdminReportItem[]>([]);
+  const [reportStatusFilter, setReportStatusFilter] = useState("open");
+
+  const [boosts, setBoosts] = useState<BoostOrderItem[]>([]);
+  const [boostStatusFilter, setBoostStatusFilter] = useState("pending");
+
+  const [blocklist, setBlocklist] = useState<AdminBlocklistItem[]>([]);
   const [actionReasons, setActionReasons] = useState<Record<string, string>>({});
   const [blockType, setBlockType] = useState("phone");
   const [blockValue, setBlockValue] = useState("");
   const [blockReason, setBlockReason] = useState("");
   const [addingBlock, setAddingBlock] = useState(false);
 
-  const loadTab = useCallback(async (target: AdminTab) => {
-    setLoading(true);
-    setError(null);
-    try {
-      if (target === "overview") {
-        const [ov, logs, ints] = await Promise.all([
-          bffFetch<AdminOverview>("admin/overview"),
-          bffFetch<{ items: AdminAuditLogItem[] }>("admin/audit-logs?limit=100"),
-          bffFetch<AdminIntegrationsStatus>("admin/integrations/status").catch(() => null),
-        ]);
-        setOverview(ov);
-        setAuditLogs(logs.items || []);
-        setIntegrations(ints);
-      } else if (target === "reports") {
-        const res = await bffFetch<{ items: AdminReportItem[] }>(
-          "admin/reports?status=open"
-        );
-        setReports(res.items || []);
-      } else if (target === "boosts") {
-        const res = await bffFetch<{ items: BoostOrderItem[] }>(
-          "admin/boosts?status=pending"
-        );
-        setBoosts(res.items || []);
-      } else if (target === "blocklist") {
-        const res = await bffFetch<{ items: AdminBlocklistItem[] }>(
-          "admin/blocklist"
-        );
-        setBlocklist(res.items || []);
+  const loadTab = useCallback(
+    async (target: AdminTab) => {
+      setLoading(true);
+      setError(null);
+      try {
+        if (target === "overview") {
+          const qs = logSearch.trim()
+            ? `&q=${encodeURIComponent(logSearch.trim())}`
+            : "";
+          const [ov, logs, ints] = await Promise.all([
+            bffFetch<AdminOverview>("admin/overview"),
+            bffFetch<{ items: AdminAuditLogItem[] }>(`admin/audit-logs?limit=100${qs}`),
+            bffFetch<AdminIntegrationsStatus>("admin/integrations/status").catch(() => null),
+          ]);
+          setOverview(ov);
+          setAuditLogs(logs.items || []);
+          setIntegrations(ints);
+        } else if (target === "users") {
+          const params = new URLSearchParams();
+          if (userSearch.trim()) params.set("q", userSearch.trim());
+          params.set("role", userRoleFilter);
+          params.set("status", userStatusFilter);
+          const res = await bffFetch<{ items: AdminUserItem[] }>(
+            `admin/users?${params.toString()}`
+          );
+          setUsers(res.items || []);
+        } else if (target === "listings") {
+          const params = new URLSearchParams();
+          if (listingSearch.trim()) params.set("q", listingSearch.trim());
+          params.set("status", listingStatusFilter);
+          const res = await bffFetch<{ items: AdminListingItem[] }>(
+            `admin/listings?${params.toString()}`
+          );
+          setListings(res.items || []);
+        } else if (target === "reports") {
+          const res = await bffFetch<{ items: AdminReportItem[] }>(
+            `admin/reports?status=${encodeURIComponent(reportStatusFilter)}`
+          );
+          setReports(res.items || []);
+        } else if (target === "boosts") {
+          const res = await bffFetch<{ items: BoostOrderItem[] }>(
+            `admin/boosts?status=${encodeURIComponent(boostStatusFilter)}`
+          );
+          setBoosts(res.items || []);
+        } else if (target === "blocklist") {
+          const res = await bffFetch<{ items: AdminBlocklistItem[] }>("admin/blocklist");
+          setBlocklist(res.items || []);
+        }
+      } catch (err) {
+        setError(localizeApiError(err, lang, "Failed to load admin data."));
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      setError(localizeApiError(err, lang, "Failed to load admin data."));
-    } finally {
-      setLoading(false);
-    }
-  }, [lang]);
+    },
+    [
+      lang,
+      logSearch,
+      userSearch,
+      userRoleFilter,
+      userStatusFilter,
+      listingSearch,
+      listingStatusFilter,
+      reportStatusFilter,
+      boostStatusFilter,
+    ]
+  );
+
+  useEffect(() => {
+    void loadTab(tab);
+  }, [tab, userRoleFilter, userStatusFilter, listingStatusFilter, reportStatusFilter, boostStatusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleIntegrationAction(
     actionKey: "webhook" | "alert" | "email",
     endpoint: string,
-    successMessage: string
+    msg: string
   ) {
     setIntegrationBusy(actionKey);
-    setIntegrationMsg(null);
+    setSuccessMsg(null);
     setError(null);
     try {
       await bffFetch(endpoint, { method: "POST", body: "{}" });
-      setIntegrationMsg(successMessage);
+      setSuccessMsg(msg);
     } catch (err) {
       setError(localizeApiError(err, lang, "Integration action failed."));
     } finally {
@@ -118,27 +177,72 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
     }
   }
 
-  useEffect(() => {
-    void loadTab(tab);
-  }, [tab, loadTab]);
+  async function handleVerifyUserEmail(userId: string) {
+    setBusyId(userId);
+    setError(null);
+    try {
+      await bffFetch(`admin/users/${userId}/verify-email`, {
+        method: "POST",
+        body: "{}",
+      });
+      await loadTab("users");
+    } catch (err) {
+      setError(localizeApiError(err, lang, "Could not verify email."));
+    } finally {
+      setBusyId(null);
+    }
+  }
 
-  async function handleReportAction(
+  async function handleUserStatus(userId: string, action: "suspend" | "unsuspend") {
+    setBusyId(userId);
+    setError(null);
+    try {
+      await bffFetch(`admin/users/${userId}/status`, {
+        method: "POST",
+        body: JSON.stringify({ action }),
+      });
+      await loadTab("users");
+    } catch (err) {
+      setError(localizeApiError(err, lang, "Could not update user status."));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleUserRole(userId: string, role: string) {
+    setBusyId(userId);
+    setError(null);
+    try {
+      await bffFetch(`admin/users/${userId}/role`, {
+        method: "POST",
+        body: JSON.stringify({ role }),
+      });
+      await loadTab("users");
+    } catch (err) {
+      setError(localizeApiError(err, lang, "Could not update role."));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleListingAction(
     listingId: string,
-    reportId: string,
-    action: "restore" | "hide" | "remove" | "suspend_seller"
+    busyKey: string,
+    action: "restore" | "hide" | "remove" | "suspend_seller",
+    refreshTab: "reports" | "listings"
   ) {
-    setBusyId(reportId);
+    setBusyId(busyKey);
     setError(null);
     try {
       await bffFetch(`admin/listings/${listingId}/action`, {
         method: "POST",
         body: JSON.stringify({
           action,
-          reason: (actionReasons[reportId] || "").trim(),
+          reason: (actionReasons[busyKey] || "").trim(),
           block_seller_contacts: action === "suspend_seller",
         }),
       });
-      await loadTab("reports");
+      await loadTab(refreshTab);
     } catch (err) {
       setError(localizeApiError(err, lang, "Action failed."));
     } finally {
@@ -146,10 +250,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
     }
   }
 
-  async function handleBoostAction(
-    orderId: string,
-    action: "approve" | "reject"
-  ) {
+  async function handleBoostAction(orderId: string, action: "approve" | "reject") {
     setBusyId(orderId);
     setError(null);
     try {
@@ -205,21 +306,38 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
     }
   }
 
-  const tabs: Array<{ key: AdminTab; label: string; icon: React.ReactNode }> = [
+  const tabs: Array<{
+    key: AdminTab;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number;
+  }> = [
     {
       key: "overview",
       label: t.admin.tabOverview,
       icon: <LayoutDashboard className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />,
     },
     {
+      key: "users",
+      label: t.admin.tabUsers,
+      icon: <Users className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />,
+    },
+    {
+      key: "listings",
+      label: t.admin.tabListings,
+      icon: <Package className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />,
+    },
+    {
       key: "reports",
       label: t.admin.tabReports,
       icon: <Flag className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />,
+      badge: overview?.open_reports || 0,
     },
     {
       key: "boosts",
       label: t.admin.tabBoosts,
       icon: <Zap className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />,
+      badge: overview?.pending_boosts || 0,
     },
     {
       key: "blocklist",
@@ -236,7 +354,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
           <h1 className="text-xl sm:text-2xl font-bold text-foreground">
             {t.admin.title}
           </h1>
-          <Badge variant="outline">{adminUser.role}</Badge>
+          <Badge variant="outline" className="uppercase">{adminUser.role}</Badge>
         </div>
         <Button
           type="button"
@@ -254,15 +372,15 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
         </Button>
       </div>
 
-      <nav
-        aria-label={t.admin.title}
-        className="flex flex-wrap gap-2"
-      >
+      <nav aria-label={t.admin.title} className="flex flex-wrap gap-2">
         {tabs.map((tb) => (
           <button
             key={tb.key}
             type="button"
-            onClick={() => setTab(tb.key)}
+            onClick={() => {
+              setSuccessMsg(null);
+              setTab(tb.key);
+            }}
             aria-pressed={tab === tb.key}
             className={cn(
               "inline-flex min-h-[44px] items-center gap-1.5 rounded-chip px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors",
@@ -273,13 +391,31 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
           >
             {tb.icon}
             <span>{tb.label}</span>
+            {tb.badge && tb.badge > 0 ? (
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums",
+                  tab === tb.key
+                    ? "bg-primary-foreground/20 text-primary-foreground"
+                    : "bg-cta text-cta-foreground"
+                )}
+              >
+                {tb.badge}
+              </span>
+            ) : null}
           </button>
         ))}
       </nav>
 
+      {successMsg && (
+        <Alert variant="verified">
+          <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <AlertDescription className="khmer-safe">{successMsg}</AlertDescription>
+        </Alert>
+      )}
       {error && (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="khmer-safe">{error}</AlertDescription>
         </Alert>
       )}
 
@@ -290,39 +426,98 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
       ) : tab === "overview" ? (
         <div className="space-y-5">
           {overview && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              {[
-                { label: t.admin.kpiActiveListings, value: overview.active_listings },
-                { label: t.admin.kpiOpenReports, value: overview.open_reports },
-                { label: t.admin.kpiPendingBoosts, value: overview.pending_boosts },
-                { label: t.admin.kpiRevenue, value: `$${overview.approved_boost_revenue_usd}` },
-                { label: t.admin.kpiUsers, value: overview.total_users },
-                { label: t.admin.kpiVerifiedPhone, value: overview.verified_phone_users },
-              ].map((kpi) => (
-                <div
-                  key={kpi.label}
-                  className="rounded-card border border-border bg-card p-3.5 shadow-card"
-                >
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {kpi.label}
-                  </p>
-                  <p className="mt-1 text-xl font-extrabold text-foreground tabular-nums">
-                    {kpi.value}
-                  </p>
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                {[
+                  {
+                    label: t.admin.kpiActiveListings,
+                    value: overview.active_listings,
+                    icon: Package,
+                    target: "listings" as AdminTab,
+                  },
+                  {
+                    label: t.admin.kpiOpenReports,
+                    value: overview.open_reports,
+                    icon: Flag,
+                    target: "reports" as AdminTab,
+                  },
+                  {
+                    label: t.admin.kpiPendingBoosts,
+                    value: overview.pending_boosts,
+                    icon: Zap,
+                    target: "boosts" as AdminTab,
+                  },
+                  {
+                    label: t.admin.kpiRevenue,
+                    value: `$${overview.approved_boost_revenue_usd}`,
+                    icon: Zap,
+                    target: "boosts" as AdminTab,
+                  },
+                  {
+                    label: t.admin.kpiUsers,
+                    value: overview.total_users,
+                    icon: Users,
+                    target: "users" as AdminTab,
+                  },
+                  {
+                    label: t.admin.kpiVerifiedPhone,
+                    value: overview.verified_phone_users,
+                    icon: ShieldCheck,
+                    target: "users" as AdminTab,
+                  },
+                ].map((kpi) => {
+                  const Icon = kpi.icon;
+                  return (
+                    <button
+                      key={kpi.label}
+                      type="button"
+                      onClick={() => setTab(kpi.target)}
+                      className="text-left rounded-card border border-border bg-card p-3.5 shadow-card hover:border-primary/50 hover:bg-muted/30 transition-colors"
+                    >
+                      <p className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                        <Icon className="h-3.5 w-3.5 text-primary shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                        <span className="truncate">{kpi.label}</span>
+                      </p>
+                      <p className="mt-1 text-xl font-extrabold text-foreground tabular-nums">
+                        {kpi.value}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-card border border-border bg-muted/30 p-3.5 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-muted-foreground">{t.admin.kpiNewUsers7d}</span>
+                  <span className="text-lg font-extrabold text-foreground tabular-nums">
+                    {overview.new_users_7d ?? 0}
+                  </span>
                 </div>
-              ))}
-            </div>
+                <div className="rounded-card border border-border bg-muted/30 p-3.5 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-muted-foreground">{t.admin.kpiNewListings7d}</span>
+                  <span className="text-lg font-extrabold text-foreground tabular-nums">
+                    {overview.new_listings_7d ?? 0}
+                  </span>
+                </div>
+                <div className="rounded-card border border-border bg-muted/30 p-3.5 flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                    <MessageCircle className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                    <span>{t.admin.kpiActiveChats}</span>
+                  </span>
+                  <span className="text-lg font-extrabold text-foreground tabular-nums">
+                    {overview.active_conversations ?? 0}
+                  </span>
+                </div>
+              </div>
+            </>
           )}
 
           {integrations && (
             <section className="rounded-card border border-border bg-card p-4 sm:p-5 shadow-card space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
-                  <Link2 className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
-                  <span>{t.admin.integrationsTitle}</span>
-                </h2>
-              </div>
-
+              <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
+                <Link2 className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t.admin.integrationsTitle}</span>
+              </h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="rounded-btn border border-border bg-muted/30 p-3 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
@@ -380,14 +575,6 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                   </p>
                 </div>
               </div>
-
-              {integrationMsg && (
-                <Alert variant="verified">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-                  <AlertDescription className="khmer-safe">{integrationMsg}</AlertDescription>
-                </Alert>
-              )}
-
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
@@ -407,7 +594,6 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                   )}
                   <span>{t.admin.setupWebhookBtn}</span>
                 </Button>
-
                 <Button
                   type="button"
                   variant="outline"
@@ -430,7 +616,6 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                   )}
                   <span>{t.admin.testAlertBtn}</span>
                 </Button>
-
                 <Button
                   type="button"
                   variant="outline"
@@ -454,10 +639,36 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
           )}
 
           <section className="rounded-card border border-border bg-card p-4 sm:p-5 shadow-card space-y-3">
-            <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
-              <ClipboardList className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
-              <span>{t.admin.auditLogsTitle}</span>
-            </h2>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
+                <ClipboardList className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                <span>{t.admin.auditLogsTitle}</span>
+              </h2>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void loadTab("overview");
+                }}
+                className="flex gap-2 w-full sm:w-auto"
+              >
+                <div className="relative flex-1 sm:w-64">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <Input
+                    value={logSearch}
+                    onChange={(e) => setLogSearch(e.target.value)}
+                    placeholder={t.admin.filterLogsPlaceholder}
+                    className="pl-9"
+                  />
+                </div>
+                <Button type="submit" variant="outline" size="sm">
+                  {t.nav.search}
+                </Button>
+              </form>
+            </div>
             {auditLogs.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t.admin.noLogs}</p>
             ) : (
@@ -488,8 +699,278 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
             )}
           </section>
         </div>
+      ) : tab === "users" ? (
+        <div className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void loadTab("users");
+            }}
+            className="flex flex-col sm:flex-row gap-2"
+          >
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <Input
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder={t.admin.searchUsersPlaceholder}
+                className="pl-9"
+              />
+            </div>
+            <Select
+              value={userRoleFilter}
+              onChange={(e) => setUserRoleFilter(e.target.value)}
+              className="sm:w-36"
+            >
+              <option value="all">{t.admin.filterAll}</option>
+              <option value="member">member</option>
+              <option value="moderator">moderator</option>
+              <option value="admin">admin</option>
+            </Select>
+            <Select
+              value={userStatusFilter}
+              onChange={(e) => setUserStatusFilter(e.target.value)}
+              className="sm:w-36"
+            >
+              <option value="all">{t.admin.filterAll}</option>
+              <option value="active">active</option>
+              <option value="suspended">suspended</option>
+            </Select>
+            <Button type="submit" variant="outline">
+              {t.nav.search}
+            </Button>
+          </form>
+
+          {users.length === 0 ? (
+            <div className="rounded-card border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+              {t.admin.noUsers}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {users.map((u) => (
+                <div
+                  key={u.id}
+                  className="rounded-card border border-border bg-card p-4 shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <UserAvatar src={u.avatar_url} name={u.display_name} size="md" />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Link
+                          href={`/u/${u.id}`}
+                          className="text-sm font-bold text-foreground hover:text-primary hover:underline truncate"
+                        >
+                          {u.display_name}
+                        </Link>
+                        <Badge variant="outline" className="uppercase">{u.role}</Badge>
+                        <Badge variant={u.status === "active" ? "verified" : "destructive"}>
+                          {u.status}
+                        </Badge>
+                        {u.is_identity_verified ? (
+                          <Badge variant="verified">
+                            <BadgeCheck className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                            <span>{t.admin.verifiedLabel}</span>
+                          </Badge>
+                        ) : (
+                          <Badge variant="warning">{t.admin.unverifiedLabel}</Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground break-all tabular-nums">
+                        {u.email || "—"}
+                        {u.phone_e164 ? ` • ${u.phone_e164}` : ""}
+                        {u.telegram_username ? ` • @${u.telegram_username}` : ""}
+                      </p>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {t.profile.joinedLabel}: {formatJoinedDate(u.created_at, lang)} •{" "}
+                        {t.listing.activeItems}: {u.active_listings_count}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {isSuperAdmin && u.email && !u.email_verified_at && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busyId === u.id}
+                        onClick={() => void handleVerifyUserEmail(u.id)}
+                      >
+                        <CheckCircle2 className="h-4 w-4 text-verified" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{t.admin.verifyEmailBtn}</span>
+                      </Button>
+                    )}
+                    {isSuperAdmin && u.id !== adminUser.id && (
+                      <Select
+                        aria-label={t.admin.roleLabel}
+                        value={u.role}
+                        disabled={busyId === u.id}
+                        onChange={(e) => void handleUserRole(u.id, e.target.value)}
+                        className="h-10 w-32 text-xs"
+                      >
+                        <option value="member">member</option>
+                        <option value="moderator">moderator</option>
+                        <option value="admin">admin</option>
+                      </Select>
+                    )}
+                    {u.id !== adminUser.id && u.status !== "deleted" && (
+                      <Button
+                        type="button"
+                        variant={u.status === "active" ? "destructive" : "secondary"}
+                        size="sm"
+                        disabled={busyId === u.id}
+                        onClick={() =>
+                          void handleUserStatus(
+                            u.id,
+                            u.status === "active" ? "suspend" : "unsuspend"
+                          )
+                        }
+                      >
+                        {u.status === "active" ? t.admin.suspendBtn : t.admin.unsuspendBtn}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : tab === "listings" ? (
+        <div className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void loadTab("listings");
+            }}
+            className="flex flex-col sm:flex-row gap-2"
+          >
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <Input
+                value={listingSearch}
+                onChange={(e) => setListingSearch(e.target.value)}
+                placeholder={t.admin.searchListingsPlaceholder}
+                className="pl-9"
+              />
+            </div>
+            <Select
+              value={listingStatusFilter}
+              onChange={(e) => setListingStatusFilter(e.target.value)}
+              className="sm:w-40"
+            >
+              <option value="all">{t.admin.filterAll}</option>
+              <option value="active">active</option>
+              <option value="hidden">hidden</option>
+              <option value="sold">sold</option>
+              <option value="removed">removed</option>
+              <option value="expired">expired</option>
+            </Select>
+            <Button type="submit" variant="outline">
+              {t.nav.search}
+            </Button>
+          </form>
+
+          {listings.length === 0 ? (
+            <div className="rounded-card border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+              {t.admin.noListings}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {listings.map((lst) => (
+                <div
+                  key={lst.id}
+                  className="rounded-card border border-border bg-card p-4 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={lst.canonical_path}
+                        className="text-sm font-bold text-primary hover:underline truncate"
+                      >
+                        {lst.title}
+                      </Link>
+                      <Badge variant={lst.status === "active" ? "verified" : lst.status === "hidden" ? "warning" : "muted"}>
+                        {lst.status}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {lst.short_code} • {lst.currency} {lst.price_amount} • {lst.seller_name}
+                      {lst.seller_email ? ` (${lst.seller_email})` : ""} • {lst.view_count} {t.listing.views}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    {lst.status !== "active" && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={busyId === lst.id}
+                        onClick={() => void handleListingAction(lst.id, lst.id, "restore", "listings")}
+                      >
+                        {t.admin.actionRestore}
+                      </Button>
+                    )}
+                    {lst.status === "active" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busyId === lst.id}
+                        onClick={() => void handleListingAction(lst.id, lst.id, "hide", "listings")}
+                      >
+                        {t.admin.actionHide}
+                      </Button>
+                    )}
+                    {lst.status !== "removed" && (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        disabled={busyId === lst.id}
+                        onClick={() => void handleListingAction(lst.id, lst.id, "remove", "listings")}
+                      >
+                        {t.admin.actionRemove}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       ) : tab === "reports" ? (
         <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            {[
+              { value: "open", label: t.admin.filterOpen },
+              { value: "reviewed", label: t.admin.filterReviewed },
+              { value: "dismissed", label: t.admin.filterDismissed },
+              { value: "all", label: t.admin.filterAll },
+            ].map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                onClick={() => setReportStatusFilter(f.value)}
+                className={cn(
+                  "inline-flex min-h-[36px] items-center rounded-chip px-3 py-1 text-xs font-semibold",
+                  reportStatusFilter === f.value
+                    ? "bg-foreground text-background"
+                    : "border border-border bg-card text-foreground hover:bg-muted"
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
           {reports.length === 0 ? (
             <div className="rounded-card border border-border bg-card p-8 text-center text-sm text-muted-foreground">
               {t.admin.noReports}
@@ -503,7 +984,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1 space-y-1">
                     <Link
-                      href={`/l/${rep.listing_id}`}
+                      href={rep.listing_canonical_path || `/l/${rep.listing_id}`}
                       className="text-sm font-bold text-primary hover:underline"
                     >
                       {rep.listing_title}
@@ -511,6 +992,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="warning">{rep.reason}</Badge>
                       <Badge variant="muted">{rep.listing_status}</Badge>
+                      <Badge variant="outline">{rep.status}</Badge>
                     </div>
                     {rep.details && (
                       <p className="text-sm text-muted-foreground khmer-safe">
@@ -523,73 +1005,95 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                   </span>
                 </div>
 
-                <Input
-                  value={actionReasons[rep.id] || ""}
-                  onChange={(e) =>
-                    setActionReasons((prev) => ({
-                      ...prev,
-                      [rep.id]: e.target.value,
-                    }))
-                  }
-                  placeholder={t.admin.reasonPlaceholder}
-                />
-
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={busyId === rep.id}
-                    onClick={() =>
-                      void handleReportAction(rep.listing_id, rep.id, "restore")
-                    }
-                  >
-                    {t.admin.actionRestore}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={busyId === rep.id}
-                    onClick={() =>
-                      void handleReportAction(rep.listing_id, rep.id, "hide")
-                    }
-                  >
-                    {t.admin.actionHide}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    disabled={busyId === rep.id}
-                    onClick={() =>
-                      void handleReportAction(rep.listing_id, rep.id, "remove")
-                    }
-                  >
-                    {t.admin.actionRemove}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    disabled={busyId === rep.id}
-                    onClick={() =>
-                      void handleReportAction(
-                        rep.listing_id,
-                        rep.id,
-                        "suspend_seller"
-                      )
-                    }
-                  >
-                    {t.admin.actionSuspend}
-                  </Button>
-                </div>
+                {rep.status === "open" && (
+                  <>
+                    <Input
+                      value={actionReasons[rep.id] || ""}
+                      onChange={(e) =>
+                        setActionReasons((prev) => ({
+                          ...prev,
+                          [rep.id]: e.target.value,
+                        }))
+                      }
+                      placeholder={t.admin.reasonPlaceholder}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={busyId === rep.id}
+                        onClick={() =>
+                          void handleListingAction(rep.listing_id, rep.id, "restore", "reports")
+                        }
+                      >
+                        {t.admin.actionRestore}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busyId === rep.id}
+                        onClick={() =>
+                          void handleListingAction(rep.listing_id, rep.id, "hide", "reports")
+                        }
+                      >
+                        {t.admin.actionHide}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        disabled={busyId === rep.id}
+                        onClick={() =>
+                          void handleListingAction(rep.listing_id, rep.id, "remove", "reports")
+                        }
+                      >
+                        {t.admin.actionRemove}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        disabled={busyId === rep.id}
+                        onClick={() =>
+                          void handleListingAction(rep.listing_id, rep.id, "suspend_seller", "reports")
+                        }
+                      >
+                        {t.admin.actionSuspend}
+                      </Button>
+                    </div>
+                  </>
+                )}
               </div>
             ))
           )}
         </div>
       ) : tab === "boosts" ? (
         <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            {[
+              { value: "pending", label: t.admin.filterPending },
+              { value: "approved", label: t.admin.filterApproved },
+              { value: "rejected", label: t.admin.filterRejected },
+              { value: "all", label: t.admin.filterAll },
+            ].map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                onClick={() => setBoostStatusFilter(f.value)}
+                className={cn(
+                  "inline-flex min-h-[36px] items-center rounded-chip px-3 py-1 text-xs font-semibold",
+                  boostStatusFilter === f.value
+                    ? "bg-foreground text-background"
+                    : "border border-border bg-card text-foreground hover:bg-muted"
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
           {boosts.length === 0 ? (
             <div className="rounded-card border border-border bg-card p-8 text-center text-sm text-muted-foreground">
               {t.admin.noBoosts}
@@ -613,53 +1117,61 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                       {order.seller_name} • {order.package_type}
                     </p>
                   </div>
-                  <Badge variant="warning">{order.status}</Badge>
+                  <Badge variant={order.status === "approved" ? "verified" : order.status === "pending" ? "warning" : "destructive"}>
+                    {order.status}
+                  </Badge>
                 </div>
 
                 <div className="space-y-1.5">
                   <p className="text-xs font-semibold text-muted-foreground">
                     {t.admin.slipPreview}
                   </p>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={`/api/bff/admin/boosts/${order.id}/slip`}
-                    alt={`${t.admin.slipPreview} ${order.reference_code}`}
-                    className="max-h-72 w-auto rounded-btn border border-border bg-muted object-contain"
-                  />
+                  <div className="overflow-hidden rounded-btn border border-border bg-muted max-w-xs">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/api/bff/admin/boosts/${order.id}/slip`}
+                      alt={order.reference_code}
+                      className="w-full h-auto object-contain max-h-72"
+                    />
+                  </div>
                 </div>
 
-                <Input
-                  value={actionReasons[order.id] || ""}
-                  onChange={(e) =>
-                    setActionReasons((prev) => ({
-                      ...prev,
-                      [order.id]: e.target.value,
-                    }))
-                  }
-                  placeholder={t.admin.reasonPlaceholder}
-                />
-
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={busyId === order.id}
-                    onClick={() => void handleBoostAction(order.id, "approve")}
-                  >
-                    <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{t.admin.actionApprove}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    disabled={busyId === order.id}
-                    onClick={() => void handleBoostAction(order.id, "reject")}
-                  >
-                    <XCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>{t.admin.actionReject}</span>
-                  </Button>
-                </div>
+                {order.status === "pending" && (
+                  <>
+                    <Input
+                      value={actionReasons[order.id] || ""}
+                      onChange={(e) =>
+                        setActionReasons((prev) => ({
+                          ...prev,
+                          [order.id]: e.target.value,
+                        }))
+                      }
+                      placeholder={t.admin.reasonPlaceholder}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="cta"
+                        size="sm"
+                        disabled={busyId === order.id}
+                        onClick={() => void handleBoostAction(order.id, "approve")}
+                      >
+                        <CheckCircle2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                        <span>{t.admin.actionApprove}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        disabled={busyId === order.id}
+                        onClick={() => void handleBoostAction(order.id, "reject")}
+                      >
+                        <XCircle className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                        <span>{t.admin.actionReject}</span>
+                      </Button>
+                    </div>
+                  </>
+                )}
               </div>
             ))
           )}
@@ -683,7 +1195,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                 >
                   <option value="phone">phone</option>
                   <option value="telegram">telegram</option>
-                  <option value="email">email</option>
+                  <option value="email_domain">email_domain</option>
                 </Select>
               </div>
               <div>
@@ -718,28 +1230,28 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
             </div>
           ) : (
             <div className="rounded-card border border-border bg-card divide-y divide-border shadow-card">
-              {blocklist.map((item) => (
+              {blocklist.map((b) => (
                 <div
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-2 p-4"
+                  key={b.id}
+                  className="flex flex-wrap items-center justify-between gap-2 p-3.5"
                 >
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline">{item.identifier_type}</Badge>
-                      <span className="text-sm font-bold text-foreground tabular-nums break-all">
-                        {item.value_normalized}
+                      <Badge variant="outline">{b.identifier_type}</Badge>
+                      <span className="text-sm font-semibold text-foreground break-all">
+                        {b.value_normalized}
                       </span>
                     </div>
-                    {item.reason && (
-                      <p className="text-xs text-muted-foreground">{item.reason}</p>
+                    {b.reason && (
+                      <p className="text-xs text-muted-foreground">{b.reason}</p>
                     )}
                   </div>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    disabled={busyId === item.id}
-                    onClick={() => void handleRemoveBlock(item.id)}
+                    disabled={busyId === b.id}
+                    onClick={() => void handleRemoveBlock(b.id)}
                     className="text-destructive hover:bg-destructive/10"
                   >
                     <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

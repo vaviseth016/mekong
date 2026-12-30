@@ -170,3 +170,89 @@ class MediaService:
             img.delete()
             count += 1
         return count
+
+    @staticmethod
+    def _delete_old_avatar_if_owned(avatar_url: str) -> None:
+        if not avatar_url or "/avatars/" not in avatar_url or not avatar_url.endswith(".webp"):
+            return
+        idx = avatar_url.rfind("/avatars/")
+        key = avatar_url[idx + 1 :]
+        if key.startswith("avatars/") and ".." not in key:
+            try:
+                get_storage_adapter().delete(key)
+            except Exception:
+                pass
+
+    @classmethod
+    def upload_avatar(cls, *, user, raw_bytes: bytes, ip_hash: str = "") -> str:
+        """Validate, EXIF-strip, crop 320x320 square WebP, store avatar, and update user.avatar_url."""
+        import io
+        from PIL import Image, ImageOps, UnidentifiedImageError
+
+        from apps.moderation.services import AuditLogService
+
+        allowed, _ = SlidingWindowRateLimiter.allow(f"avatar_upload:{user.id}", limit=10, window_seconds=300)
+        if not allowed:
+            raise RateLimitedError("Too many avatar uploads. Please wait a moment.", code="AVATAR_RATE_LIMITED")
+
+        max_bytes = int(getattr(settings, "MAX_UPLOAD_BYTES", 5 * 1024 * 1024))
+        max_dim = int(getattr(settings, "MAX_IMAGE_DIMENSION", 4096))
+        if not raw_bytes or len(raw_bytes) > max_bytes:
+            raise ValidationDomainError(
+                "Avatar image must be between 1 byte and 5 MB.",
+                code="INVALID_IMAGE_SIZE",
+            )
+        try:
+            with Image.open(io.BytesIO(raw_bytes)) as img:
+                if img.width > max_dim or img.height > max_dim:
+                    raise ValidationDomainError(
+                        f"Image dimensions exceed {max_dim}x{max_dim} limit.",
+                        code="IMAGE_TOO_LARGE",
+                    )
+                oriented = ImageOps.exif_transpose(img).convert("RGB")
+                square = ImageOps.fit(oriented, (320, 320), method=Image.Resampling.LANCZOS)
+                buf = io.BytesIO()
+                square.save(buf, format="WEBP", quality=85, method=4)
+                webp_bytes = buf.getvalue()
+        except (UnidentifiedImageError, OSError) as exc:
+            raise ValidationDomainError(
+                "Uploaded file is not a valid image (JPEG, PNG, WebP, or HEIC).",
+                code="INVALID_IMAGE_FORMAT",
+            ) from exc
+
+        old_url = user.avatar_url
+        key = f"avatars/{uuid.uuid4().hex}.webp"
+        storage = get_storage_adapter()
+        storage.put(key, webp_bytes, content_type="image/webp")
+        new_url = storage.get_public_url(key)
+
+        user.avatar_url = new_url
+        user.save(update_fields=["avatar_url", "updated_at"])
+        if old_url and old_url != new_url:
+            cls._delete_old_avatar_if_owned(old_url)
+
+        AuditLogService.record(
+            actor=user,
+            action="user.avatar_updated",
+            target_type="user",
+            target_id=str(user.id),
+            ip_hash=ip_hash,
+        )
+        return new_url
+
+    @classmethod
+    def delete_avatar(cls, *, user, ip_hash: str = "") -> None:
+        from apps.moderation.services import AuditLogService
+
+        old_url = user.avatar_url
+        user.avatar_url = ""
+        user.save(update_fields=["avatar_url", "updated_at"])
+        if old_url:
+            cls._delete_old_avatar_if_owned(old_url)
+        AuditLogService.record(
+            actor=user,
+            action="user.avatar_removed",
+            target_type="user",
+            target_id=str(user.id),
+            ip_hash=ip_hash,
+        )

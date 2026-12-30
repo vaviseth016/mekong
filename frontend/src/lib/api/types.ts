@@ -156,11 +156,26 @@ export interface PublicSellerProfile {
   display_name: string;
   avatar_url: string;
   default_province_id: string | null;
+  default_province_km?: string;
+  default_province_en?: string;
   is_verified_contact: boolean;
   is_phone_verified?: boolean;
   joined_at: string;
   active_listings_count: number;
   sold_listings_count: number;
+}
+
+export interface AccountSummary {
+  active_listings: number;
+  sold_listings: number;
+  expired_listings: number;
+  hidden_listings: number;
+  draft_listings: number;
+  total_views: number;
+  favorites_count: number;
+  unread_messages: number;
+  daily_quota_limit: number;
+  daily_quota_used: number;
 }
 
 export interface RevealContactResponse {
@@ -241,22 +256,57 @@ export interface SavedSearchItem {
 
 export interface AdminOverview {
   active_listings: number;
+  total_listings?: number;
+  new_listings_7d?: number;
   open_reports: number;
   pending_boosts: number;
   approved_boost_revenue_usd: string;
   total_users: number;
+  new_users_7d?: number;
   verified_phone_users: number;
+  active_conversations?: number;
 }
 
 export interface AdminReportItem {
   id: string;
   listing_id: string;
   listing_title: string;
+  listing_canonical_path?: string;
   listing_status: string;
   reporter_id: string;
   reason: string;
   details: string;
   status: string;
+  created_at: string;
+}
+
+export interface AdminUserItem {
+  id: string;
+  email: string | null;
+  display_name: string;
+  avatar_url: string;
+  phone_e164: string | null;
+  telegram_username: string | null;
+  role: string;
+  status: string;
+  is_identity_verified: boolean;
+  is_phone_verified: boolean;
+  email_verified_at: string | null;
+  active_listings_count: number;
+  created_at: string;
+}
+
+export interface AdminListingItem {
+  id: string;
+  short_code: string;
+  title: string;
+  canonical_path: string;
+  price_amount: string;
+  currency: Currency;
+  status: ListingStatus;
+  seller_name: string;
+  seller_email: string | null;
+  view_count: number;
   created_at: string;
 }
 

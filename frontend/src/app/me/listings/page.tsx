@@ -1,23 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   Edit3,
+  Eye,
   Plus,
   RefreshCw,
+  Search,
   Trash2,
   Zap,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { BoostModal } from "@/components/listings/BoostModal";
 import { ListingCard } from "@/components/listings/ListingCard";
 import { ListingGridSkeleton } from "@/components/listings/ListingSkeleton";
-import { ApiClientError, bffFetch } from "@/lib/api/client";
+import { ApiClientError, bffFetch, localizeApiError } from "@/lib/api/client";
 import type {
+  AccountSummary,
   BoostOrderItem,
   ListingCardItem,
   ListingStatus,
@@ -25,18 +29,24 @@ import type {
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import { cn } from "@/lib/utils";
 
-const TABS: Array<{ key: ListingStatus; labelKey: keyof ReturnType<typeof useI18n>["t"]["profile"] }> = [
-  { key: "active", labelKey: "tabActive" },
-  { key: "sold", labelKey: "tabSold" },
-  { key: "expired", labelKey: "tabExpired" },
-  { key: "hidden", labelKey: "tabHidden" },
-  { key: "draft", labelKey: "tabDraft" },
+const TABS: Array<{
+  key: ListingStatus;
+  labelKey: keyof ReturnType<typeof useI18n>["t"]["profile"];
+  summaryKey: keyof AccountSummary;
+}> = [
+  { key: "active", labelKey: "tabActive", summaryKey: "active_listings" },
+  { key: "sold", labelKey: "tabSold", summaryKey: "sold_listings" },
+  { key: "expired", labelKey: "tabExpired", summaryKey: "expired_listings" },
+  { key: "hidden", labelKey: "tabHidden", summaryKey: "hidden_listings" },
+  { key: "draft", labelKey: "tabDraft", summaryKey: "draft_listings" },
 ];
 
 export default function MyListingsPage() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [tab, setTab] = useState<ListingStatus>("active");
   const [items, setItems] = useState<ListingCardItem[]>([]);
+  const [summary, setSummary] = useState<AccountSummary | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [unauth, setUnauth] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,49 +57,62 @@ export default function MyListingsPage() {
   const activeTabRef = useRef<ListingStatus>(tab);
   activeTabRef.current = tab;
 
-  const loadBoosts = useCallback(async () => {
-    try {
-      const data = await bffFetch<{ items: BoostOrderItem[] }>("me/boosts");
-      setBoostOrders(data.items || []);
-    } catch {
-      // Non-critical secondary list
-    }
+  const loadMeta = useCallback(async () => {
+    const [sumRes, boostRes] = await Promise.all([
+      bffFetch<AccountSummary>("users/me/summary").catch(() => null),
+      bffFetch<{ items: BoostOrderItem[] }>("me/boosts").catch(() => ({
+        items: [],
+      })),
+    ]);
+    if (sumRes) setSummary(sumRes);
+    setBoostOrders(boostRes.items || []);
   }, []);
 
-  const load = useCallback(async (status: ListingStatus) => {
-    const seq = ++requestSeqRef.current;
-    setLoading(true);
-    setError(null);
-    setUnauth(false);
-    try {
-      const data = await bffFetch<{ items: ListingCardItem[] }>(
-        `me/listings/?status=${status}`
-      );
-      if (seq !== requestSeqRef.current) return;
-      setItems(data.items || []);
-    } catch (err) {
-      if (seq !== requestSeqRef.current) return;
-      if (err instanceof ApiClientError && err.status === 401) {
-        setUnauth(true);
-      } else if (err instanceof ApiClientError) {
-        setError(err.message);
-      } else {
-        setError("Failed to load listings.");
+  const load = useCallback(
+    async (status: ListingStatus) => {
+      const seq = ++requestSeqRef.current;
+      setLoading(true);
+      setError(null);
+      setUnauth(false);
+      try {
+        const data = await bffFetch<{ items: ListingCardItem[] }>(
+          `me/listings/?status=${status}`
+        );
+        if (seq !== requestSeqRef.current) return;
+        setItems(data.items || []);
+      } catch (err) {
+        if (seq !== requestSeqRef.current) return;
+        if (err instanceof ApiClientError && err.status === 401) {
+          setUnauth(true);
+        } else {
+          setError(localizeApiError(err, lang, "Failed to load listings."));
+        }
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setLoading(false);
+        }
       }
-    } finally {
-      if (seq === requestSeqRef.current) {
-        setLoading(false);
-      }
-    }
-  }, []);
+    },
+    [lang]
+  );
 
   useEffect(() => {
     void load(tab);
   }, [tab, load]);
 
   useEffect(() => {
-    void loadBoosts();
-  }, [loadBoosts]);
+    void loadMeta();
+  }, [loadMeta]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.short_code.toLowerCase().includes(q)
+    );
+  }, [items, searchQuery]);
 
   async function doAction(id: string, action: "mark-sold" | "renew" | "delete") {
     if (action === "delete" && !window.confirm(t.listing.confirmDelete)) {
@@ -103,12 +126,25 @@ export default function MyListingsPage() {
       } else {
         await bffFetch(`listings/${id}/${action}`, { method: "POST", body: "{}" });
       }
-      await load(activeTabRef.current);
+      await Promise.all([load(activeTabRef.current), loadMeta()]);
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Action failed.");
+      setError(localizeApiError(err, lang, "Action failed."));
     } finally {
       setBusyId(null);
     }
+  }
+
+  function formatPackageName(code: string): string {
+    if (code === "home_featured") {
+      return lang === "km" ? "ពិសេសលើទំព័រដើម (7 ថ្ងៃ)" : "Home Featured (7d)";
+    }
+    if (code === "category_featured") {
+      return lang === "km" ? "ពិសេសក្នុងប្រភេទ (7 ថ្ងៃ)" : "Category Featured (7d)";
+    }
+    if (code === "top_bump") {
+      return lang === "km" ? "រុញឡើងកំពូល Feed" : "Top Bump";
+    }
+    return code;
   }
 
   if (unauth) {
@@ -136,27 +172,93 @@ export default function MyListingsPage() {
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((tb) => (
-          <button
-            key={tb.key}
-            type="button"
-            onClick={() => setTab(tb.key)}
-            className={cn(
-              "inline-flex min-h-[44px] items-center rounded-chip px-4 py-1.5 text-sm font-semibold transition-colors",
-              tab === tb.key
-                ? "bg-primary text-primary-foreground"
-                : "border border-border bg-card text-foreground hover:bg-muted"
-            )}
-          >
-            {t.profile[tb.labelKey]}
-          </button>
-        ))}
+      {/* Seller KPI bar */}
+      {summary && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-card border border-border bg-card p-3.5 shadow-card">
+            <p className="text-xs font-medium text-muted-foreground">{t.profile.tabActive}</p>
+            <p className="mt-1 text-xl font-extrabold text-primary tabular-nums">
+              {summary.active_listings}
+            </p>
+          </div>
+          <div className="rounded-card border border-border bg-card p-3.5 shadow-card">
+            <p className="text-xs font-medium text-muted-foreground">{t.profile.tabSold}</p>
+            <p className="mt-1 text-xl font-extrabold text-foreground tabular-nums">
+              {summary.sold_listings}
+            </p>
+          </div>
+          <div className="rounded-card border border-border bg-card p-3.5 shadow-card">
+            <p className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+              <Eye className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t.profile.totalViews}</span>
+            </p>
+            <p className="mt-1 text-xl font-extrabold text-foreground tabular-nums">
+              {summary.total_views.toLocaleString()}
+            </p>
+          </div>
+          <div className="rounded-card border border-border bg-card p-3.5 shadow-card">
+            <p className="text-xs font-medium text-muted-foreground">{t.profile.quotaLabel}</p>
+            <p className="mt-1 text-xl font-extrabold text-foreground tabular-nums">
+              {summary.daily_quota_used}/{summary.daily_quota_limit}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Status tabs with counts + quick search */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {TABS.map((tb) => {
+            const count = summary ? summary[tb.summaryKey] : null;
+            return (
+              <button
+                key={tb.key}
+                type="button"
+                aria-label={t.profile[tb.labelKey]}
+                onClick={() => setTab(tb.key)}
+                className={cn(
+                  "inline-flex min-h-[44px] items-center gap-1.5 rounded-chip px-3.5 py-1.5 text-sm font-semibold transition-colors",
+                  tab === tb.key
+                    ? "bg-primary text-primary-foreground"
+                    : "border border-border bg-card text-foreground hover:bg-muted"
+                )}
+              >
+                <span>{t.profile[tb.labelKey]}</span>
+                {typeof count === "number" && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums leading-none",
+                      tab === tb.key
+                        ? "bg-primary-foreground/20 text-primary-foreground"
+                        : "bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative w-full md:w-64 shrink-0">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <Input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t.profile.searchMyListings}
+            className="pl-9"
+          />
+        </div>
       </div>
 
       {error && (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="khmer-safe">{error}</AlertDescription>
         </Alert>
       )}
 
@@ -165,13 +267,13 @@ export default function MyListingsPage() {
           count={6}
           columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
         />
-      ) : items.length === 0 ? (
+      ) : filteredItems.length === 0 ? (
         <div className="rounded-card border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           {t.profile.emptyListings}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {items.map((item) => (
+          {filteredItems.map((item) => (
             <div key={item.id} className="flex flex-col gap-2">
               <ListingCard listing={item} showStatusBadge />
               <div className="flex flex-wrap gap-2">
@@ -210,6 +312,8 @@ export default function MyListingsPage() {
                     type="button"
                     variant="outline"
                     size="sm"
+                    title={t.listing.renew}
+                    aria-label={t.listing.renew}
                     disabled={busyId === item.id}
                     onClick={() => void doAction(item.id, "renew")}
                   >
@@ -265,11 +369,21 @@ export default function MyListingsPage() {
                   className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground">
-                      {order.listing_title || order.listing_id}
-                    </p>
+                    {order.listing_canonical_path ? (
+                      <Link
+                        href={order.listing_canonical_path}
+                        className="block truncate text-sm font-semibold text-primary hover:underline"
+                      >
+                        {order.listing_title || order.listing_id}
+                      </Link>
+                    ) : (
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {order.listing_title || order.listing_id}
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground tabular-nums">
-                      {order.reference_code} • ${order.amount_usd} • {order.package_type}
+                      {order.reference_code} • ${order.amount_usd} •{" "}
+                      {formatPackageName(order.package_type)}
                     </p>
                   </div>
                   <Badge variant={badgeVariant}>{statusLabel}</Badge>

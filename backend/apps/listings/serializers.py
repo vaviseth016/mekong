@@ -67,6 +67,7 @@ def serialize_listing_card(listing: Listing, *, is_favorited: bool = False) -> d
         "seller": {
             "id": str(listing.seller_id),
             "display_name": listing.seller.display_name,
+            "avatar_url": listing.seller.avatar_url,
             "is_verified_contact": listing.seller.is_verified_contact,
             "is_phone_verified": listing.seller.is_phone_verified,
         },

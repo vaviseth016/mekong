@@ -30,7 +30,7 @@ test.describe("Phase 2 Wave 2A features", () => {
     expect(res.status()).toBe(404);
   });
 
-  test("admin can view all 4 /admin tabs cleanly", async ({ page }) => {
+  test("admin can view all 6 /admin tabs cleanly", async ({ page }) => {
     const consoleErrors: string[] = [];
     page.on("pageerror", (err) => consoleErrors.push(err.message));
 
@@ -39,7 +39,7 @@ test.describe("Phase 2 Wave 2A features", () => {
     expect(adminRes?.status()).toBe(200);
 
     const navButtons = page.locator("main nav button");
-    await expect(navButtons).toHaveCount(4);
+    await expect(navButtons).toHaveCount(6);
 
     // Tab 0: Overview & Audit Logs (default)
     await expect(
@@ -48,19 +48,30 @@ test.describe("Phase 2 Wave 2A features", () => {
         .filter({ hasText: /Audit Logs|កំណត់ហេតុ/ })
     ).toBeVisible();
 
-    // Tab 1: Reports Queue
+    // Tab 1: Users Management
     await navButtons.nth(1).click();
     await expect(navButtons.nth(1)).toHaveAttribute("aria-pressed", "true");
     await page.waitForLoadState("networkidle");
+    await expect(page.locator("main").getByText(/admin@mekong-demo\.local/)).toBeVisible();
 
-    // Tab 2: Boost KHQR Approvals
+    // Tab 2: Listings Moderation
     await navButtons.nth(2).click();
     await expect(navButtons.nth(2)).toHaveAttribute("aria-pressed", "true");
     await page.waitForLoadState("networkidle");
 
-    // Tab 3: Blocklist Manager
+    // Tab 3: Reports Queue
     await navButtons.nth(3).click();
     await expect(navButtons.nth(3)).toHaveAttribute("aria-pressed", "true");
+    await page.waitForLoadState("networkidle");
+
+    // Tab 4: Boost KHQR Approvals
+    await navButtons.nth(4).click();
+    await expect(navButtons.nth(4)).toHaveAttribute("aria-pressed", "true");
+    await page.waitForLoadState("networkidle");
+
+    // Tab 5: Blocklist Manager
+    await navButtons.nth(5).click();
+    await expect(navButtons.nth(5)).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("#blk-value")).toBeVisible();
 
     expect(consoleErrors, "Unexpected page errors on /admin").toEqual([]);
@@ -113,6 +124,6 @@ test.describe("Phase 2 Wave 2A features", () => {
     await context.clearCookies({ name: "mekong_access" });
     const adminRes = await page.goto("/admin", { waitUntil: "networkidle" });
     expect(adminRes?.status()).toBe(200);
-    await expect(page.locator("main nav button")).toHaveCount(4);
+    await expect(page.locator("main nav button")).toHaveCount(6);
   });
 });

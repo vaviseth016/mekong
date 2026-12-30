@@ -585,21 +585,234 @@ class AuthService:
 
     @staticmethod
     def get_public_seller_profile(seller_id) -> dict:
-        from apps.listings.models import Listing
+        from apps.listings.models import Listing, Location
 
         user = User.objects.filter(id=seller_id, status=User.Status.ACTIVE).first()
         if not user:
             raise NotFoundError("Seller not found.")
         active_count = Listing.objects.filter(seller=user, status=Listing.Status.ACTIVE).count()
         sold_count = Listing.objects.filter(seller=user, status=Listing.Status.SOLD).count()
+        province_km = ""
+        province_en = ""
+        if user.default_province_id:
+            loc = Location.objects.filter(id=user.default_province_id).first()
+            if loc:
+                province_km = loc.name_km
+                province_en = loc.name_en
         return {
             "id": str(user.id),
             "display_name": user.display_name,
             "avatar_url": user.avatar_url,
             "default_province_id": str(user.default_province_id) if user.default_province_id else None,
+            "default_province_km": province_km,
+            "default_province_en": province_en,
             "is_verified_contact": user.is_verified_contact,
             "is_phone_verified": user.is_phone_verified,
             "joined_at": user.created_at.isoformat(),
             "active_listings_count": active_count,
             "sold_listings_count": sold_count,
         }
+
+    @classmethod
+    @transaction.atomic
+    def change_password(
+        cls,
+        *,
+        user: User,
+        current_password: str,
+        new_password: str,
+        ip_hash: str = "",
+    ) -> User:
+        if not user.has_usable_password() or not user.check_password(current_password):
+            raise ValidationDomainError(
+                "Current password is incorrect.",
+                code="INVALID_CURRENT_PASSWORD",
+            )
+        validate_password(new_password, user=user)
+        user.set_password(new_password)
+        user.token_version += 1
+        user.save(update_fields=["password", "token_version", "updated_at"])
+        cls._revoke_all_refresh_tokens(user)
+        set_cached_user_state(user)
+        AuditLogService.record(
+            actor=user,
+            action="auth.password_changed",
+            target_type="user",
+            target_id=str(user.id),
+            ip_hash=ip_hash,
+        )
+        return user
+
+    @staticmethod
+    def get_account_summary(user: User) -> dict:
+        from django.db.models import Count, Q, Sum
+
+        from apps.chat.services import ChatService
+        from apps.listings.models import Favorite, Listing
+
+        now = timezone.now()
+        age_days = (now - user.created_at).days
+        new_days = int(getattr(settings, "NEW_USER_QUOTA_DAYS", 7))
+        if getattr(user, "is_phone_verified", False):
+            quota_limit = int(getattr(settings, "VERIFIED_PHONE_DAILY_QUOTA", 25))
+        elif age_days < new_days:
+            quota_limit = int(getattr(settings, "NEW_USER_DAILY_QUOTA", 3))
+        else:
+            quota_limit = int(getattr(settings, "REGULAR_USER_DAILY_QUOTA", 10))
+
+        day_start = now - timedelta(hours=24)
+        stats = Listing.objects.filter(seller=user).aggregate(
+            active=Count("id", filter=Q(status=Listing.Status.ACTIVE)),
+            sold=Count("id", filter=Q(status=Listing.Status.SOLD)),
+            expired=Count("id", filter=Q(status=Listing.Status.EXPIRED)),
+            hidden=Count("id", filter=Q(status=Listing.Status.HIDDEN)),
+            draft=Count("id", filter=Q(status=Listing.Status.DRAFT)),
+            total_views=Sum("view_count"),
+        )
+        quota_used = Listing.all_objects.filter(seller=user, published_at__gte=day_start).count()
+        fav_count = Favorite.objects.filter(user=user, listing__deleted_at__isnull=True).count()
+        unread_messages = ChatService.get_unread_count(user=user)
+        return {
+            "active_listings": int(stats["active"] or 0),
+            "sold_listings": int(stats["sold"] or 0),
+            "expired_listings": int(stats["expired"] or 0),
+            "hidden_listings": int(stats["hidden"] or 0),
+            "draft_listings": int(stats["draft"] or 0),
+            "total_views": int(stats["total_views"] or 0),
+            "favorites_count": int(fav_count),
+            "unread_messages": int(unread_messages),
+            "daily_quota_limit": quota_limit,
+            "daily_quota_used": int(quota_used),
+        }
+
+    @staticmethod
+    def admin_list_users(*, q: str = "", role: str = "", status: str = "", limit: int = 50) -> list[dict]:
+        from django.db.models import Count, Q
+
+        from apps.listings.models import Listing
+
+        qs = User.objects.annotate(
+            active_listings_count=Count(
+                "listings",
+                filter=Q(listings__status=Listing.Status.ACTIVE, listings__deleted_at__isnull=True),
+            )
+        ).order_by("-created_at")
+
+        norm_q = normalize_khmer_text(q or "")[:100]
+        if norm_q:
+            qs = qs.filter(
+                Q(display_name__icontains=norm_q)
+                | Q(email__icontains=norm_q)
+                | Q(phone_e164__icontains=norm_q)
+                | Q(telegram_username__icontains=norm_q)
+            )
+        if role and role != "all":
+            qs = qs.filter(role=role)
+        if status and status != "all":
+            qs = qs.filter(status=status)
+
+        clamped = max(1, min(int(limit or 50), 100))
+        return [
+            {
+                "id": str(u.id),
+                "email": u.email,
+                "display_name": u.display_name,
+                "avatar_url": u.avatar_url,
+                "phone_e164": u.phone_e164,
+                "telegram_username": u.telegram_username,
+                "role": u.role,
+                "status": u.status,
+                "is_identity_verified": u.is_identity_verified,
+                "is_phone_verified": u.is_phone_verified,
+                "email_verified_at": u.email_verified_at.isoformat() if u.email_verified_at else None,
+                "active_listings_count": int(getattr(u, "active_listings_count", 0)),
+                "created_at": u.created_at.isoformat(),
+            }
+            for u in qs[:clamped]
+        ]
+
+    @classmethod
+    @transaction.atomic
+    def admin_verify_user_email(cls, *, actor: User, target_user_id, ip_hash: str = "") -> User:
+        target = User.objects.select_for_update().filter(id=target_user_id).first()
+        if not target:
+            raise NotFoundError("User not found.")
+        if not target.email:
+            raise ValidationDomainError("User does not have an email address.", code="EMAIL_REQUIRED")
+        if not target.email_verified_at:
+            target.email_verified_at = timezone.now()
+        target.is_verified_contact = True
+        target.save(update_fields=["email_verified_at", "is_verified_contact", "updated_at"])
+        AuditLogService.record(
+            actor=actor,
+            action="admin.user_email_verified",
+            target_type="user",
+            target_id=str(target.id),
+            ip_hash=ip_hash,
+        )
+        return target
+
+    @classmethod
+    @transaction.atomic
+    def admin_set_user_status(
+        cls,
+        *,
+        actor: User,
+        target_user_id,
+        action: str,
+        reason: str = "",
+        ip_hash: str = "",
+    ) -> User:
+        target = User.objects.select_for_update().filter(id=target_user_id).first()
+        if not target:
+            raise NotFoundError("User not found.")
+        if action == "suspend":
+            if target.id == actor.id:
+                raise ValidationDomainError("You cannot suspend your own account.", code="CANNOT_SUSPEND_SELF")
+            return cls.suspend_user(actor=actor, target_user=target, reason=reason, ip_hash=ip_hash)
+        if action == "unsuspend":
+            target.status = User.Status.ACTIVE
+            target.is_active = True
+            target.save(update_fields=["status", "is_active", "updated_at"])
+            set_cached_user_state(target)
+            AuditLogService.record(
+                actor=actor,
+                action="user.unsuspended",
+                target_type="user",
+                target_id=str(target.id),
+                reason=reason,
+                ip_hash=ip_hash,
+            )
+            return target
+        raise ValidationDomainError("Unsupported status action.", code="INVALID_ACTION")
+
+    @classmethod
+    @transaction.atomic
+    def admin_set_user_role(
+        cls,
+        *,
+        actor: User,
+        target_user_id,
+        role: str,
+        ip_hash: str = "",
+    ) -> User:
+        if role not in (User.Role.MEMBER, User.Role.MODERATOR, User.Role.ADMIN):
+            raise ValidationDomainError("Invalid role.", code="INVALID_ROLE")
+        target = User.objects.select_for_update().filter(id=target_user_id).first()
+        if not target:
+            raise NotFoundError("User not found.")
+        if target.id == actor.id and role != User.Role.ADMIN:
+            raise ValidationDomainError("You cannot remove your own admin role.", code="CANNOT_DEMOTE_SELF")
+        old_role = target.role
+        target.role = role
+        target.is_staff = role in (User.Role.MODERATOR, User.Role.ADMIN)
+        target.save(update_fields=["role", "is_staff", "updated_at"])
+        AuditLogService.record(
+            actor=actor,
+            action="admin.user_role_changed",
+            target_type="user",
+            target_id=str(target.id),
+            metadata={"old_role": old_role, "new_role": role},
+            ip_hash=ip_hash,
+        )
+        return target

@@ -132,6 +132,11 @@ const KM_ERROR_BY_CODE: Record<string, string> = {
   LISTING_NOT_ACTIVE: "ទំនិញនេះមិនអាចចាប់ផ្តើមការជជែកថ្មីបានទៀតទេ។",
   PROHIBITED_CONTENT: "សារនេះមានពាក្យដែលត្រូវបានហាមឃាត់ មិនអាចផ្ញើបានទេ។",
   NOT_BLOCKER: "មានតែអ្នកដែលបានបិទការជជែកប៉ុណ្ណោះ ទើបអាចបើកឡើងវិញបាន។",
+  INVALID_CURRENT_PASSWORD: "ពាក្យសម្ងាត់បច្ចុប្បន្នមិនត្រឹមត្រូវទេ។",
+  ADMIN_REQUIRED: "ត្រូវការសិទ្ធិ Super Admin ដើម្បីអនុវត្តសកម្មភាពនេះ។",
+  EMAIL_REQUIRED: "គណនីនេះមិនមានអ៊ីមែលទេ។",
+  CANNOT_SUSPEND_SELF: "អ្នកមិនអាចផ្អាកគណនីផ្ទាល់ខ្លួនរបស់អ្នកបានទេ។",
+  CANNOT_DEMOTE_SELF: "អ្នកមិនអាចដកសិទ្ធិ Admin ពីគណនីផ្ទាល់ខ្លួនបានទេ។",
 };
 
 function translatePasswordValidationKm(raw: string): string | null {

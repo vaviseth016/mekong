@@ -7,6 +7,7 @@ import { MekongLogo } from "@/components/brand/MekongLogo";
 import { HeaderSearchBar } from "@/components/layout/HeaderSearchBar";
 import { ThemeModeToggle } from "@/components/layout/ThemeModeToggle";
 import { ChatUnreadBadge } from "@/components/chat/ChatUnreadBadge";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import type { LocationItem, PrivateUser } from "@/lib/api/types";
@@ -82,9 +83,13 @@ export function TopHeader({
           <Link
             href={user ? "/me/profile" : "/login"}
             aria-label={user ? user.display_name : t.nav.login}
-            className="hidden md:inline-flex min-h-[44px] items-center gap-1.5 rounded-btn px-2.5 text-sm font-semibold hover:opacity-80 transition-opacity"
+            className="hidden md:inline-flex min-h-[44px] items-center gap-2 rounded-btn px-2 text-sm font-semibold hover:opacity-80 transition-opacity"
           >
-            <UserIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            {user ? (
+              <UserAvatar src={user.avatar_url} name={user.display_name} size="sm" />
+            ) : (
+              <UserIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            )}
             <span className="max-w-[110px] truncate">
               {user ? user.display_name : t.nav.login}
             </span>

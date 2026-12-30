@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { BadgeCheck, Clock, Eye, MapPin, User as UserIcon } from "lucide-react";
+import { BadgeCheck, Clock, Eye, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { ContactRevealBox } from "@/components/listings/ContactRevealBox";
 import { StartChatButton } from "@/components/chat/StartChatButton";
 import { ImageGallery } from "@/components/listings/ImageGallery";
@@ -266,9 +267,11 @@ export default async function ListingDetailPage({
 
             <div className="border-t border-border pt-4 space-y-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-chip-bg text-chip-fg">
-                  <UserIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-                </div>
+                <UserAvatar
+                  src={detail.seller.avatar_url}
+                  name={detail.seller.display_name}
+                  size="md"
+                />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-bold text-foreground truncate">

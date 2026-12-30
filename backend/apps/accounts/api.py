@@ -6,14 +6,16 @@ from uuid import UUID
 
 from django.conf import settings
 from django.http import JsonResponse
-from ninja import Router, Schema
+from ninja import File, Router, Schema
+from ninja.files import UploadedFile
 
 from apps.common.adapters import get_admin_alert_adapter, get_email_adapter
 from apps.common.exceptions import MekongError, ValidationDomainError
 from apps.common.security import get_trusted_client_ip, hash_ip
+from apps.media.services import MediaService
 from apps.moderation.services import AuditLogService
 
-from .auth import AuthBearer, require_admin
+from .auth import AuthBearer, require_admin, require_moderator
 from .models import User
 from .passkeys import PasskeyService
 from .services import AuthService
@@ -229,6 +231,95 @@ def logout(request):
 @router.get("/users/me", auth=AuthBearer())
 def get_me(request):
     return _serialize_private_user(request.auth)
+
+
+@router.get("/users/me/summary", auth=AuthBearer())
+def get_me_summary(request):
+    return AuthService.get_account_summary(request.auth)
+
+
+@router.post("/users/me/avatar", auth=AuthBearer())
+def upload_my_avatar(request, file: UploadedFile = File(...)):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    MediaService.upload_avatar(user=request.auth, raw_bytes=file.read(), ip_hash=ip_hash)
+    request.auth.refresh_from_db()
+    return _serialize_private_user(request.auth)
+
+
+@router.delete("/users/me/avatar", auth=AuthBearer())
+def delete_my_avatar(request):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    MediaService.delete_avatar(user=request.auth, ip_hash=ip_hash)
+    request.auth.refresh_from_db()
+    return _serialize_private_user(request.auth)
+
+
+class ChangePasswordIn(Schema):
+    current_password: str
+    new_password: str
+
+
+@router.post("/users/me/change-password", auth=AuthBearer())
+def change_password(request, payload: ChangePasswordIn):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    user = AuthService.change_password(
+        user=request.auth,
+        current_password=payload.current_password,
+        new_password=payload.new_password,
+        ip_hash=ip_hash,
+    )
+    session = AuthService.issue_session(user)
+    return _session_response(session)
+
+
+class AdminUserStatusIn(Schema):
+    action: str
+    reason: str = ""
+
+
+class AdminUserRoleIn(Schema):
+    role: str
+
+
+@router.get("/admin/users", auth=AuthBearer())
+def admin_list_users(request, q: str = "", role: str = "all", status: str = "all", limit: int = 50):
+    require_moderator(request.auth)
+    return {"items": AuthService.admin_list_users(q=q, role=role, status=status, limit=limit)}
+
+
+@router.post("/admin/users/{user_id}/verify-email", auth=AuthBearer())
+def admin_verify_user_email(request, user_id: UUID):
+    require_admin(request.auth)
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    user = AuthService.admin_verify_user_email(actor=request.auth, target_user_id=user_id, ip_hash=ip_hash)
+    return _serialize_private_user(user)
+
+
+@router.post("/admin/users/{user_id}/status", auth=AuthBearer())
+def admin_set_user_status(request, user_id: UUID, payload: AdminUserStatusIn):
+    require_moderator(request.auth)
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    user = AuthService.admin_set_user_status(
+        actor=request.auth,
+        target_user_id=user_id,
+        action=payload.action,
+        reason=payload.reason,
+        ip_hash=ip_hash,
+    )
+    return _serialize_private_user(user)
+
+
+@router.post("/admin/users/{user_id}/role", auth=AuthBearer())
+def admin_set_user_role(request, user_id: UUID, payload: AdminUserRoleIn):
+    require_admin(request.auth)
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    user = AuthService.admin_set_user_role(
+        actor=request.auth,
+        target_user_id=user_id,
+        role=payload.role,
+        ip_hash=ip_hash,
+    )
+    return _serialize_private_user(user)
 
 
 @router.patch("/users/me", auth=AuthBearer())
