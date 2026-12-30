@@ -5,13 +5,18 @@ import { BadgeCheck, Clock, Eye, MapPin, User as UserIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ContactRevealBox } from "@/components/listings/ContactRevealBox";
+import { StartChatButton } from "@/components/chat/StartChatButton";
 import { ImageGallery } from "@/components/listings/ImageGallery";
 import { ListingCard } from "@/components/listings/ListingCard";
 import { ReportModal } from "@/components/listings/ReportModal";
 import { SafetyBanner } from "@/components/listings/SafetyBanner";
 import { ShareCard } from "@/components/listings/ShareCard";
 import { ViewTracker } from "@/components/listings/ViewTracker";
-import { fetchListingDetailSSR, fetchListingsSSR } from "@/lib/api/server";
+import {
+  fetchCurrentUserSSR,
+  fetchListingDetailSSR,
+  fetchListingsSSR,
+} from "@/lib/api/server";
 import { getServerI18n } from "@/lib/i18n/server";
 import {
   formatJoinedDate,
@@ -63,9 +68,10 @@ export default async function ListingDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [{ lang, t }, detail] = await Promise.all([
+  const [{ lang, t }, detail, currentUser] = await Promise.all([
     getServerI18n(),
     fetchListingDetailSSR(slug),
+    fetchCurrentUserSSR(),
   ]);
 
   if (!detail) {
@@ -249,6 +255,13 @@ export default async function ListingDetailPage({
               hasPhone={detail.has_phone}
               hasTelegram={detail.has_telegram}
               isSold={detail.status === "sold"}
+            />
+
+            <StartChatButton
+              listingId={detail.id}
+              sellerId={detail.seller.id}
+              isSold={detail.status === "sold"}
+              currentUserId={currentUser?.id ?? null}
             />
 
             <div className="border-t border-border pt-4 space-y-3">

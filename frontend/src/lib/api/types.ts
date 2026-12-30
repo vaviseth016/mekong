@@ -306,3 +306,54 @@ export interface PasskeyOptionsResponse {
   challenge_id: string;
   options: Record<string, unknown>;
 }
+
+export interface ChatParticipant {
+  id: string;
+  display_name: string;
+  avatar_url: string;
+  is_verified_contact: boolean;
+  is_phone_verified?: boolean;
+  is_active: boolean;
+}
+
+export interface ChatListingSnapshot {
+  id: string | null;
+  title: string;
+  price: string;
+  thumb_url: string | null;
+  canonical_path: string | null;
+  is_available: boolean;
+}
+
+export interface ChatConversationItem {
+  id: string;
+  listing: ChatListingSnapshot;
+  counterparty: ChatParticipant;
+  role: "buyer" | "seller";
+  status: "active" | "blocked";
+  blocked_by_me: boolean;
+  unread_count: number;
+  last_message_preview: string;
+  last_message_at: string | null;
+  created_at: string;
+}
+
+export interface ChatMessageItem {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  sender_name: string;
+  message_type: "text" | "system";
+  body: string;
+  created_at: string;
+}
+
+export interface ChatMessagesResponse {
+  conversation: ChatConversationItem;
+  items: ChatMessageItem[];
+  has_more: boolean;
+}
+
+export interface ChatUnreadCountResponse {
+  unread_count: number;
+}

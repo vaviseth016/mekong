@@ -1,0 +1,205 @@
+"""Backend tests for Phase 2B Chat MVP: rooms, delta polling, unread, Anti-IDOR, keyword trie, block/report."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from django.test import Client
+
+from apps.accounts.services import AuthService
+from apps.chat.models import Conversation
+from apps.listings.services import ListingLifecycleService
+
+
+def _login_headers(user) -> dict[str, str]:
+    session = AuthService.issue_session(user)
+    return {"HTTP_AUTHORIZATION": f"Bearer {session['access_token']}"}
+
+
+@pytest.mark.django_db
+def test_chat_mvp_lifecycle_unread_delta_and_anti_idor(make_user, ref_data):
+    seller = make_user("chat_seller@example.com", phone="+85512000101")
+    buyer = make_user("chat_buyer@example.com", phone="+85512000102")
+    stranger = make_user("chat_stranger@example.com", phone="+85512000103")
+
+    listing = ListingLifecycleService.create_listing(
+        seller=seller,
+        category_id=ref_data["cars"].id,
+        location_id=ref_data["pp"].id,
+        title="Toyota Prius 2012",
+        description="Clean car",
+        price_amount="12500",
+        currency="USD",
+        publish=True,
+    )
+
+    client = Client()
+    seller_hdr = _login_headers(seller)
+    buyer_hdr = _login_headers(buyer)
+    stranger_hdr = _login_headers(stranger)
+
+    # Seller cannot start chat on own listing
+    self_res = client.post(
+        "/api/v1/chat/conversations",
+        data=json.dumps({"listing_id": str(listing.id)}),
+        content_type="application/json",
+        **seller_hdr,
+    )
+    assert self_res.status_code == 400
+    assert self_res.json()["error"]["code"] == "CANNOT_CHAT_SELF"
+
+    # Buyer starts conversation (201), calling again returns existing room (200)
+    c1 = client.post(
+        "/api/v1/chat/conversations",
+        data=json.dumps({"listing_id": str(listing.id), "initial_message": "  សួស្តី\u200b តម្លៃប៉ុន្មាន?  "}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert c1.status_code == 201
+    conv_id = c1.json()["id"]
+    assert Conversation.objects.count() == 1
+
+    c2 = client.post(
+        "/api/v1/chat/conversations",
+        data=json.dumps({"listing_id": str(listing.id)}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert c2.status_code == 200
+    assert c2.json()["id"] == conv_id
+
+    # Seller sees unread_count == 1, buyer sees 0
+    assert client.get("/api/v1/chat/unread-count", **seller_hdr).json()["unread_count"] == 1
+    assert client.get("/api/v1/chat/unread-count", **buyer_hdr).json()["unread_count"] == 0
+
+    # Stranger cannot read or send messages (Anti-IDOR -> 404)
+    assert (
+        client.get(f"/api/v1/chat/conversations/{conv_id}/messages", **stranger_hdr).status_code == 404
+    )
+    assert (
+        client.post(
+            f"/api/v1/chat/conversations/{conv_id}/messages",
+            data=json.dumps({"body": "Sneaky message"}),
+            content_type="application/json",
+            **stranger_hdr,
+        ).status_code
+        == 404
+    )
+
+    # Initial message fetch returns normalized Khmer text
+    msgs1 = client.get(f"/api/v1/chat/conversations/{conv_id}/messages", **seller_hdr)
+    assert msgs1.status_code == 200
+    first_msg = msgs1.json()["items"][0]
+    assert first_msg["body"] == "សួស្តី តម្លៃប៉ុន្មាន?"
+
+    # Seller marks read -> unread clears
+    read_res = client.post(f"/api/v1/chat/conversations/{conv_id}/read", **seller_hdr)
+    assert read_res.status_code == 200
+    assert read_res.json()["unread_count"] == 0
+
+    # Seller replies -> buyer delta poll using after_id receives only the reply
+    reply = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/messages",
+        data=json.dumps({"body": "តម្លៃ $12,000 ចរចាបានបាទ!"}),
+        content_type="application/json",
+        **seller_hdr,
+    )
+    assert reply.status_code == 201
+
+    delta = client.get(
+        f"/api/v1/chat/conversations/{conv_id}/messages?after_id={first_msg['id']}",
+        **buyer_hdr,
+    )
+    assert delta.status_code == 200
+    assert len(delta.json()["items"]) == 1
+    assert delta.json()["items"][0]["id"] == reply.json()["id"]
+    assert client.get("/api/v1/chat/unread-count", **buyer_hdr).json()["unread_count"] == 1
+
+    # Block prevents sending; only blocker can unblock
+    blk = client.post(f"/api/v1/chat/conversations/{conv_id}/block", **seller_hdr)
+    assert blk.status_code == 200
+    assert blk.json()["status"] == "blocked"
+    assert blk.json()["blocked_by_me"] is True
+
+    blocked_send = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/messages",
+        data=json.dumps({"body": "Hello after block"}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert blocked_send.status_code == 403
+    assert blocked_send.json()["error"]["code"] == "CONVERSATION_BLOCKED"
+
+    bad_unblock = client.post(f"/api/v1/chat/conversations/{conv_id}/unblock", **buyer_hdr)
+    assert bad_unblock.status_code == 403
+    assert bad_unblock.json()["error"]["code"] == "NOT_BLOCKER"
+
+    good_unblock = client.post(f"/api/v1/chat/conversations/{conv_id}/unblock", **seller_hdr)
+    assert good_unblock.status_code == 200
+    assert good_unblock.json()["status"] == "active"
+
+    # Prohibited keyword blocked by trie
+    bad_kw = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/messages",
+        data=json.dumps({"body": "join online casino promo now"}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert bad_kw.status_code == 400
+    assert bad_kw.json()["error"]["code"] == "PROHIBITED_CONTENT"
+
+    # Report records audit log + listing report
+    rep = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/report",
+        data=json.dumps({"reason": "scam", "details": "Asked for deposit before meetup"}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert rep.status_code == 200
+    assert rep.json()["reported"] is True
+
+
+@pytest.mark.django_db
+def test_chat_deleted_counterparty_safe(make_user, ref_data):
+    seller = make_user("del_seller@example.com", phone="+85512000201")
+    buyer = make_user("del_buyer@example.com", phone="+85512000202")
+    listing = ListingLifecycleService.create_listing(
+        seller=seller,
+        category_id=ref_data["general"].id,
+        location_id=ref_data["pp"].id,
+        title="Used Desk Lamp",
+        description="Good lamp",
+        price_amount="15",
+        currency="USD",
+        publish=True,
+    )
+
+    client = Client()
+    buyer_hdr = _login_headers(buyer)
+    seller_hdr = _login_headers(seller)
+
+    conv = client.post(
+        "/api/v1/chat/conversations",
+        data=json.dumps({"listing_id": str(listing.id), "initial_message": "Hi, still available?"}),
+        content_type="application/json",
+        **buyer_hdr,
+    ).json()
+
+    AuthService.delete_own_account(user=seller, confirmation="DELETE")
+
+    inbox = client.get("/api/v1/chat/conversations", **buyer_hdr)
+    assert inbox.status_code == 200
+    item = inbox.json()["items"][0]
+    assert item["counterparty"]["display_name"] == "Deleted User"
+    assert item["counterparty"]["is_active"] is False
+
+    # Cannot send new messages to deleted counterparty
+    res = client.post(
+        f"/api/v1/chat/conversations/{conv['id']}/messages",
+        data=json.dumps({"body": "Are you there?"}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert res.status_code == 403
+    assert res.json()["error"]["code"] == "COUNTERPARTY_INACTIVE"

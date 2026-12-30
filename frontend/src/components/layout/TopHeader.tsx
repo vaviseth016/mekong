@@ -6,6 +6,7 @@ import { Globe, Heart, Plus, Shield, User as UserIcon } from "lucide-react";
 import { MekongLogo } from "@/components/brand/MekongLogo";
 import { HeaderSearchBar } from "@/components/layout/HeaderSearchBar";
 import { ThemeModeToggle } from "@/components/layout/ThemeModeToggle";
+import { ChatUnreadBadge } from "@/components/chat/ChatUnreadBadge";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import type { LocationItem, PrivateUser } from "@/lib/api/types";
@@ -62,11 +63,13 @@ export function TopHeader({
               href="/admin"
               aria-label={t.admin.navLabel}
               title={t.admin.navLabel}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-btn hover:opacity-80 transition-opacity"
+              className="hidden sm:inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-btn hover:opacity-80 transition-opacity"
             >
               <Shield className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
             </Link>
           )}
+
+          <ChatUnreadBadge enabled={Boolean(user)} />
 
           <Link
             href="/me/favorites"

@@ -10,7 +10,8 @@
     "myListings": "My Listings",
     "login": "Log in",
     "register": "Register",
-    "logout": "Log out"
+    "logout": "Log out",
+    "messages": "Messages"
   },
   "header": {
     "searchPlaceholder": "Search items (e.g. Prius, iPhone, condo)...",
@@ -361,5 +362,38 @@
     "neverUsed": "Never",
     "deleteLabel": "Delete passkey",
     "unsupported": "This browser or In-App WebView does not support Passkeys. Open in Chrome/Safari or use Email/Telegram login."
+  },
+  "chat": {
+    "pageTitle": "Messages",
+    "startChat": "Chat with seller",
+    "startingChat": "Opening chat...",
+    "inboxEmpty": "No messages yet",
+    "inboxEmptyDesc": "Open any listing and tap \"Chat with seller\" to start a conversation.",
+    "selectConversation": "Select a conversation to read and reply.",
+    "safetyBar": "Never transfer a deposit before inspecting the item in person.",
+    "inputPlaceholder": "Type a message...",
+    "send": "Send",
+    "sending": "Sending...",
+    "loadOlder": "Load older messages",
+    "quickReplies": [
+      "Is this still available?",
+      "Is the price negotiable?",
+      "Where can we meet to inspect?"
+    ],
+    "blockUser": "Block",
+    "unblockUser": "Unblock",
+    "blockedNotice": "This conversation is blocked. New messages cannot be sent.",
+    "blockedByOther": "This conversation was blocked by the other user.",
+    "reportChat": "Report",
+    "reportTitle": "Report suspicious chat",
+    "reportSuccess": "Thank you! This conversation has been reported for review.",
+    "loginRequired": "Please log in to access your messages.",
+    "backToInbox": "Back to inbox",
+    "deletedListing": "Listing removed",
+    "inactiveUser": "This account is deleted or inactive. New messages are disabled.",
+    "you": "You",
+    "unreadBadgeLabel": "Unread messages",
+    "viewListing": "View listing",
+    "confirmBlock": "Block this conversation?"
   }
 }

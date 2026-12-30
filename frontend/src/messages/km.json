@@ -10,7 +10,8 @@
     "myListings": "ទំនិញរបស់ខ្ញុំ",
     "login": "ចូលគណនី",
     "register": "បង្កើតគណនី",
-    "logout": "ចាកចេញ"
+    "logout": "ចាកចេញ",
+    "messages": "សារ"
   },
   "header": {
     "searchPlaceholder": "ស្វែងរកទំនិញ (ឧ. Prius, iPhone, ផ្ទះល្វែង)...",
@@ -361,5 +362,38 @@
     "neverUsed": "មិនទាន់ប្រើ",
     "deleteLabel": "លុប Passkey",
     "unsupported": "Browser ឬ In-App WebView នេះមិនគាំទ្រ Passkey ទេ។ សូមបើកក្នុង Chrome / Safari ឬប្រើ Email / Telegram Login។"
+  },
+  "chat": {
+    "pageTitle": "សារជជែក",
+    "startChat": "ជជែកជាមួយអ្នកលក់",
+    "startingChat": "កំពុងបើកប្រអប់សារ...",
+    "inboxEmpty": "មិនទាន់មានសារជជែកទេ",
+    "inboxEmptyDesc": "ចូលទៅមើលទំនិញណាមួយ រួចចុច «ជជែកជាមួយអ្នកលក់» ដើម្បីចាប់ផ្តើមសន្ទនា។",
+    "selectConversation": "ជ្រើសរើសការសន្ទនាមួយដើម្បីអាន និងឆ្លើយតប។",
+    "safetyBar": "ហាមផ្ទេរប្រាក់កក់មុនពេលបានឃើញ និងពិនិត្យទំនិញផ្ទាល់។",
+    "inputPlaceholder": "វាយសាររបស់អ្នកនៅទីនេះ...",
+    "send": "ផ្ញើ",
+    "sending": "កំពុងផ្ញើ...",
+    "loadOlder": "មើលសារចាស់ៗ",
+    "quickReplies": [
+      "ទំនិញនេះនៅមានទេ?",
+      "ចុះតម្លៃបានប៉ុន្មាន?",
+      "អាចណាត់មើលផ្ទាល់នៅទីណា?"
+    ],
+    "blockUser": "បិទ (Block)",
+    "unblockUser": "បើកវិញ (Unblock)",
+    "blockedNotice": "ការជជែកនេះត្រូវបានបិទ។ អ្នកមិនអាចផ្ញើសារថ្មីបានទេ។",
+    "blockedByOther": "ការជជែកនេះត្រូវបានបិទដោយភាគីម្ខាងទៀត។",
+    "reportChat": "រាយការណ៍",
+    "reportTitle": "រាយការណ៍ការជជែកមិនប្រក្រតី",
+    "reportSuccess": "អរគុណ! របាយការណ៍ត្រូវបានផ្ញើទៅក្រុមការងារត្រួតពិនិត្យ។",
+    "loginRequired": "សូមចូលគណនីជាមុនសិន ដើម្បីប្រើប្រាស់ប្រអប់សារ។",
+    "backToInbox": "ត្រឡប់ទៅបញ្ជីសារ",
+    "deletedListing": "ទំនិញត្រូវបានដកចេញ",
+    "inactiveUser": "គណនីនេះត្រូវបានលុប ឬផ្អាក។ មិនអាចផ្ញើសារថ្មីបានទេ។",
+    "you": "អ្នក",
+    "unreadBadgeLabel": "សារមិនទាន់អាន",
+    "viewListing": "មើលទំនិញ",
+    "confirmBlock": "តើអ្នកប្រាកដថាចង់បិទការជជែកនេះមែនទេ?"
   }
 }

@@ -9,6 +9,7 @@ from ninja import NinjaAPI
 from ninja.errors import HttpError, ValidationError as NinjaValidationError
 
 from apps.accounts.api import router as accounts_router
+from apps.chat.api import router as chat_router
 from apps.common.api import maintenance_router, router as health_router
 from apps.common.exceptions import MekongError
 from apps.listings.api import router as listings_router
@@ -72,3 +73,4 @@ api.add_router("", listings_router, tags=["listings"])
 api.add_router("", media_router, tags=["media"])
 api.add_router("", moderation_router, tags=["moderation"])
 api.add_router("", promotions_router, tags=["promotions"])
+api.add_router("/chat", chat_router, tags=["chat"])

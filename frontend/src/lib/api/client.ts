@@ -124,6 +124,14 @@ const KM_ERROR_BY_CODE: Record<string, string> = {
   INVALID_RESET_TOKEN: "តំណប្តូរពាក្យសម្ងាត់មិនត្រឹមត្រូវ ឬផុតកំណត់ហើយ។",
   UPSTREAM_UNAVAILABLE:
     "ម៉ាស៊ីនបម្រើកំពុងភ្ជាប់ឡើងវិញ។ សូមរង់ចាំប៉ុន្មានវិនាទី ហើយសាកល្បងម្តងទៀត។",
+  CANNOT_CHAT_SELF: "អ្នកមិនអាចជជែកលើទំនិញផ្ទាល់ខ្លួនរបស់អ្នកបានទេ។",
+  CONVERSATION_BLOCKED: "ការជជែកនេះត្រូវបានបិទ (Blocked) មិនអាចផ្ញើសារបានទេ។",
+  CHAT_RATE_LIMITED: "អ្នកផ្ញើសារលឿនពេក។ សូមរង់ចាំបន្តិចហើយសាកល្បងម្តងទៀត។",
+  COUNTERPARTY_INACTIVE: "គណនីភាគីម្ខាងទៀតមិនដំណើរការទៀតទេ។",
+  EMPTY_MESSAGE: "សូមវាយសារជាមុនសិន។",
+  LISTING_NOT_ACTIVE: "ទំនិញនេះមិនអាចចាប់ផ្តើមការជជែកថ្មីបានទៀតទេ។",
+  PROHIBITED_CONTENT: "សារនេះមានពាក្យដែលត្រូវបានហាមឃាត់ មិនអាចផ្ញើបានទេ។",
+  NOT_BLOCKER: "មានតែអ្នកដែលបានបិទការជជែកប៉ុណ្ណោះ ទើបអាចបើកឡើងវិញបាន។",
 };
 
 function translatePasswordValidationKm(raw: string): string | null {

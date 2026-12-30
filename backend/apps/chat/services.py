@@ -1,0 +1,485 @@
+"""In-app chat domain service: Anti-IDOR, rate limiting, keyword trie, snapshots, and block/report."""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from django.db import IntegrityError, transaction
+from django.db.models import F, Q, Sum
+from django.utils import timezone
+
+from apps.accounts.models import User
+from apps.common.adapters import get_admin_alert_adapter
+from apps.common.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    RateLimitedError,
+    ValidationDomainError,
+)
+from apps.common.security import SlidingWindowRateLimiter
+from apps.common.text import normalize_khmer_text
+from apps.listings.models import Listing
+from apps.media.services import MediaService
+from apps.moderation.keyword_trie import scan_prohibited_keywords
+from apps.moderation.services import AuditLogService, ModerationService
+
+from .adapters import get_chat_realtime_adapter
+from .models import ChatMessage, Conversation
+
+
+def _format_price_snapshot(listing: Listing) -> str:
+    if listing.price_type == Listing.PriceType.FREE:
+        return "Free"
+    amt = listing.price_amount
+    if listing.currency == "KHR":
+        return f"{int(amt):,} ៛"
+    if amt == int(amt):
+        return f"${int(amt):,}"
+    return f"${amt:,.2f}"
+
+
+def _extract_cover_thumb(listing: Listing) -> str:
+    images = list(listing.images.all())
+    if not images:
+        return ""
+    serialized = MediaService.serialize(images[0])
+    return str(serialized.get("thumb_url") or serialized.get("display_url") or "")
+
+
+def serialize_message(msg: ChatMessage) -> dict:
+    return {
+        "id": str(msg.id),
+        "conversation_id": str(msg.conversation_id),
+        "sender_id": str(msg.sender_id),
+        "sender_name": msg.sender.display_name,
+        "message_type": msg.message_type,
+        "body": msg.body,
+        "created_at": msg.created_at.isoformat(),
+    }
+
+
+def serialize_conversation(conv: Conversation, viewer: User) -> dict:
+    is_buyer = conv.buyer_id == viewer.id
+    counterparty = conv.seller if is_buyer else conv.buyer
+    unread_count = conv.buyer_unread_count if is_buyer else conv.seller_unread_count
+    return {
+        "id": str(conv.id),
+        "listing": {
+            "id": str(conv.listing_id) if conv.listing_id else None,
+            "title": conv.listing_title_snapshot,
+            "price": conv.listing_price_snapshot,
+            "thumb_url": conv.listing_thumb_snapshot or None,
+            "canonical_path": conv.listing_canonical_path or None,
+            "is_available": bool(conv.listing_id and conv.listing and conv.listing.status == Listing.Status.ACTIVE),
+        },
+        "counterparty": {
+            "id": str(counterparty.id),
+            "display_name": counterparty.display_name,
+            "avatar_url": counterparty.avatar_url,
+            "is_verified_contact": counterparty.is_verified_contact,
+            "is_phone_verified": counterparty.is_phone_verified,
+            "is_active": counterparty.status == User.Status.ACTIVE,
+        },
+        "role": "buyer" if is_buyer else "seller",
+        "status": conv.status,
+        "blocked_by_me": bool(conv.blocked_by_id and conv.blocked_by_id == viewer.id),
+        "unread_count": unread_count,
+        "last_message_preview": conv.last_message_preview,
+        "last_message_at": conv.last_message_at.isoformat() if conv.last_message_at else None,
+        "created_at": conv.created_at.isoformat(),
+    }
+
+
+class ChatService:
+    """Domain operations for Mekong C2C conversations and messages."""
+
+    MAX_MESSAGE_LENGTH = 2000
+    MSG_RATE_LIMIT = 20
+    MSG_RATE_WINDOW = 60
+    CONV_RATE_LIMIT = 10
+    CONV_RATE_WINDOW = 3600
+
+    @classmethod
+    def get_conversation_for_user(cls, *, user: User, conversation_id: UUID) -> Conversation:
+        conv = (
+            Conversation.objects.select_related("buyer", "seller", "listing")
+            .filter(id=conversation_id)
+            .filter(Q(buyer=user) | Q(seller=user))
+            .first()
+        )
+        if not conv:
+            raise NotFoundError("Conversation not found.", code="CONVERSATION_NOT_FOUND")
+        return conv
+
+    @classmethod
+    def get_or_create_conversation(
+        cls,
+        *,
+        buyer: User,
+        listing_id: UUID,
+        initial_message: str | None = None,
+        ip_hash: str = "",
+    ) -> tuple[Conversation, bool]:
+        listing = (
+            Listing.objects.select_related("seller")
+            .prefetch_related("images")
+            .filter(id=listing_id)
+            .first()
+        )
+        if not listing:
+            raise NotFoundError("Listing not found.", code="LISTING_NOT_FOUND")
+        if listing.seller_id == buyer.id:
+            raise ValidationDomainError(
+                "You cannot start a chat on your own listing.",
+                code="CANNOT_CHAT_SELF",
+            )
+        if listing.seller.status != User.Status.ACTIVE:
+            raise ForbiddenError(
+                "The seller account is no longer active.",
+                code="COUNTERPARTY_INACTIVE",
+            )
+
+        existing = (
+            Conversation.objects.select_related("buyer", "seller", "listing")
+            .filter(listing=listing, buyer=buyer)
+            .first()
+        )
+        created = False
+        if existing:
+            conv = existing
+        else:
+            if listing.status != Listing.Status.ACTIVE:
+                raise ValidationDomainError(
+                    "This listing is no longer active for new chats.",
+                    code="LISTING_NOT_ACTIVE",
+                )
+            allowed, _ = SlidingWindowRateLimiter.allow(
+                f"chat_conv:{buyer.id}",
+                limit=cls.CONV_RATE_LIMIT,
+                window_seconds=cls.CONV_RATE_WINDOW,
+            )
+            if not allowed:
+                raise RateLimitedError(
+                    "Too many new conversations started. Please try again later.",
+                    code="CHAT_RATE_LIMITED",
+                )
+            try:
+                with transaction.atomic():
+                    conv = Conversation.objects.create(
+                        listing=listing,
+                        listing_title_snapshot=listing.title[:160],
+                        listing_price_snapshot=_format_price_snapshot(listing)[:64],
+                        listing_thumb_snapshot=_extract_cover_thumb(listing)[:500],
+                        listing_canonical_path=listing.canonical_path[:255],
+                        buyer=buyer,
+                        seller=listing.seller,
+                    )
+                    created = True
+            except IntegrityError:
+                conv = Conversation.objects.select_related("buyer", "seller", "listing").get(
+                    listing=listing,
+                    buyer=buyer,
+                )
+            if created:
+                AuditLogService.record(
+                    actor=buyer,
+                    action="chat.conversation_started",
+                    target_type="conversation",
+                    target_id=str(conv.id),
+                    metadata={"listing_id": str(listing.id)},
+                    ip_hash=ip_hash,
+                )
+            conv = Conversation.objects.select_related("buyer", "seller", "listing").get(id=conv.id)
+
+        if initial_message and initial_message.strip():
+            cls.send_message(
+                user=buyer,
+                conversation_id=conv.id,
+                body=initial_message,
+                ip_hash=ip_hash,
+            )
+            conv = Conversation.objects.select_related("buyer", "seller", "listing").get(id=conv.id)
+
+        return conv, created
+
+    @classmethod
+    def list_conversations(cls, *, user: User, limit: int = 30) -> list[Conversation]:
+        clamped = max(1, min(int(limit or 30), 50))
+        return list(
+            Conversation.objects.select_related("buyer", "seller", "listing")
+            .filter(Q(buyer=user) | Q(seller=user))
+            .order_by(F("last_message_at").desc(nulls_last=True), "-id")[:clamped]
+        )
+
+    @classmethod
+    def list_messages(
+        cls,
+        *,
+        user: User,
+        conversation_id: UUID,
+        after_id: UUID | None = None,
+        before_id: UUID | None = None,
+        limit: int = 40,
+    ) -> dict:
+        conv = cls.get_conversation_for_user(user=user, conversation_id=conversation_id)
+        clamped = max(1, min(int(limit or 40), 50))
+        base_qs = ChatMessage.objects.filter(conversation=conv).select_related("sender")
+
+        if after_id is not None:
+            items = list(base_qs.filter(id__gt=after_id).order_by("id")[:clamped])
+            return {
+                "conversation": serialize_conversation(conv, user),
+                "items": [serialize_message(m) for m in items],
+                "has_more": False,
+            }
+
+        qs = base_qs
+        if before_id is not None:
+            qs = qs.filter(id__lt=before_id)
+        rows = list(qs.order_by("-id")[: clamped + 1])
+        has_more = len(rows) > clamped
+        page = rows[:clamped]
+        page.reverse()
+        return {
+            "conversation": serialize_conversation(conv, user),
+            "items": [serialize_message(m) for m in page],
+            "has_more": has_more,
+        }
+
+    @classmethod
+    def send_message(
+        cls,
+        *,
+        user: User,
+        conversation_id: UUID,
+        body: str,
+        ip_hash: str = "",
+    ) -> ChatMessage:
+        allowed, _ = SlidingWindowRateLimiter.allow(
+            f"chat_msg:{user.id}",
+            limit=cls.MSG_RATE_LIMIT,
+            window_seconds=cls.MSG_RATE_WINDOW,
+        )
+        if not allowed:
+            raise RateLimitedError(
+                "You are sending messages too quickly. Please wait a moment.",
+                code="CHAT_RATE_LIMITED",
+            )
+
+        norm_body = normalize_khmer_text(body or "")
+        if not norm_body:
+            raise ValidationDomainError("Message cannot be empty.", code="EMPTY_MESSAGE")
+        if len(norm_body) > cls.MAX_MESSAGE_LENGTH:
+            raise ValidationDomainError(
+                f"Message cannot exceed {cls.MAX_MESSAGE_LENGTH} characters.",
+                code="MESSAGE_TOO_LONG",
+            )
+
+        matched = scan_prohibited_keywords(norm_body)
+        if matched:
+            AuditLogService.record(
+                actor=user,
+                action="chat.prohibited_keyword_blocked",
+                target_type="conversation",
+                target_id=str(conversation_id),
+                reason=f"Matched prohibited keyword: {matched}",
+                ip_hash=ip_hash,
+            )
+            get_admin_alert_adapter().notify(
+                "Prohibited Keyword Blocked in Chat",
+                f"User {user.id} attempted prohibited message in conversation {conversation_id}.",
+                metadata={"matched_term": matched},
+            )
+            raise ValidationDomainError(
+                "Message contains prohibited content and cannot be sent.",
+                code="PROHIBITED_CONTENT",
+            )
+
+        now = timezone.now()
+        with transaction.atomic():
+            conv = (
+                Conversation.objects.select_for_update()
+                .select_related("buyer", "seller")
+                .filter(id=conversation_id)
+                .filter(Q(buyer=user) | Q(seller=user))
+                .first()
+            )
+            if not conv:
+                raise NotFoundError("Conversation not found.", code="CONVERSATION_NOT_FOUND")
+            if conv.status == Conversation.Status.BLOCKED:
+                raise ForbiddenError(
+                    "This conversation is blocked.",
+                    code="CONVERSATION_BLOCKED",
+                )
+            is_buyer = conv.buyer_id == user.id
+            counterparty = conv.seller if is_buyer else conv.buyer
+            if counterparty.status != User.Status.ACTIVE:
+                raise ForbiddenError(
+                    "This user account is no longer active.",
+                    code="COUNTERPARTY_INACTIVE",
+                )
+
+            msg = ChatMessage.objects.create(
+                conversation=conv,
+                sender=user,
+                message_type=ChatMessage.MessageType.TEXT,
+                body=norm_body,
+            )
+            conv.last_message_at = now
+            conv.last_message_preview = norm_body[:200]
+            if is_buyer:
+                conv.buyer_unread_count = 0
+                conv.buyer_last_read_at = now
+                conv.seller_unread_count += 1
+                update_fields = [
+                    "last_message_at",
+                    "last_message_preview",
+                    "buyer_unread_count",
+                    "buyer_last_read_at",
+                    "seller_unread_count",
+                    "updated_at",
+                ]
+            else:
+                conv.seller_unread_count = 0
+                conv.seller_last_read_at = now
+                conv.buyer_unread_count += 1
+                update_fields = [
+                    "last_message_at",
+                    "last_message_preview",
+                    "seller_unread_count",
+                    "seller_last_read_at",
+                    "buyer_unread_count",
+                    "updated_at",
+                ]
+            conv.save(update_fields=update_fields)
+
+        payload = serialize_message(msg)
+        get_chat_realtime_adapter().publish_message(str(conv.id), payload)
+        return msg
+
+    @classmethod
+    @transaction.atomic
+    def mark_read(cls, *, user: User, conversation_id: UUID) -> Conversation:
+        conv = (
+            Conversation.objects.select_for_update()
+            .select_related("buyer", "seller", "listing")
+            .filter(id=conversation_id)
+            .filter(Q(buyer=user) | Q(seller=user))
+            .first()
+        )
+        if not conv:
+            raise NotFoundError("Conversation not found.", code="CONVERSATION_NOT_FOUND")
+        now = timezone.now()
+        if conv.buyer_id == user.id:
+            if conv.buyer_unread_count != 0 or conv.buyer_last_read_at is None:
+                conv.buyer_unread_count = 0
+                conv.buyer_last_read_at = now
+                conv.save(update_fields=["buyer_unread_count", "buyer_last_read_at", "updated_at"])
+        else:
+            if conv.seller_unread_count != 0 or conv.seller_last_read_at is None:
+                conv.seller_unread_count = 0
+                conv.seller_last_read_at = now
+                conv.save(update_fields=["seller_unread_count", "seller_last_read_at", "updated_at"])
+        return conv
+
+    @staticmethod
+    def get_unread_count(*, user: User) -> int:
+        agg = Conversation.objects.filter(Q(buyer=user) | Q(seller=user)).aggregate(
+            buyer_total=Sum("buyer_unread_count", filter=Q(buyer=user)),
+            seller_total=Sum("seller_unread_count", filter=Q(seller=user)),
+        )
+        return int(agg["buyer_total"] or 0) + int(agg["seller_total"] or 0)
+
+    @classmethod
+    @transaction.atomic
+    def set_block(
+        cls,
+        *,
+        user: User,
+        conversation_id: UUID,
+        block: bool,
+        ip_hash: str = "",
+    ) -> Conversation:
+        conv = (
+            Conversation.objects.select_for_update()
+            .select_related("buyer", "seller", "listing")
+            .filter(id=conversation_id)
+            .filter(Q(buyer=user) | Q(seller=user))
+            .first()
+        )
+        if not conv:
+            raise NotFoundError("Conversation not found.", code="CONVERSATION_NOT_FOUND")
+
+        if block:
+            conv.status = Conversation.Status.BLOCKED
+            conv.blocked_by = user
+            conv.save(update_fields=["status", "blocked_by", "updated_at"])
+            AuditLogService.record(
+                actor=user,
+                action="chat.blocked",
+                target_type="conversation",
+                target_id=str(conv.id),
+                ip_hash=ip_hash,
+            )
+        else:
+            if conv.status == Conversation.Status.BLOCKED and conv.blocked_by_id != user.id:
+                raise ForbiddenError(
+                    "Only the user who blocked this conversation can unblock it.",
+                    code="NOT_BLOCKER",
+                )
+            conv.status = Conversation.Status.ACTIVE
+            conv.blocked_by = None
+            conv.save(update_fields=["status", "blocked_by", "updated_at"])
+            AuditLogService.record(
+                actor=user,
+                action="chat.unblocked",
+                target_type="conversation",
+                target_id=str(conv.id),
+                ip_hash=ip_hash,
+            )
+        return conv
+
+    @classmethod
+    def report_conversation(
+        cls,
+        *,
+        user: User,
+        conversation_id: UUID,
+        reason: str,
+        details: str = "",
+        ip_hash: str = "",
+    ) -> dict:
+        conv = cls.get_conversation_for_user(user=user, conversation_id=conversation_id)
+        clean_reason = (reason or "scam").strip()[:32]
+        clean_details = normalize_khmer_text(details or "")[:500]
+        AuditLogService.record(
+            actor=user,
+            action="chat.reported",
+            target_type="conversation",
+            target_id=str(conv.id),
+            reason=clean_reason,
+            metadata={
+                "details": clean_details,
+                "listing_id": str(conv.listing_id) if conv.listing_id else None,
+            },
+            ip_hash=ip_hash,
+        )
+        get_admin_alert_adapter().notify(
+            "Chat Reported",
+            f"Conversation {conv.id} reported for {clean_reason}.",
+            metadata={"reporter_id": str(user.id), "details": clean_details[:160]},
+        )
+        if conv.listing_id:
+            try:
+                ModerationService.submit_report(
+                    reporter=user,
+                    listing_id=conv.listing_id,
+                    reason=clean_reason,
+                    details=f"[Chat] {clean_details}".strip(),
+                    ip_hash=ip_hash,
+                )
+            except ConflictError:
+                # User already filed a report on this listing — keep chat audit log recorded.
+                pass
+        return {"reported": True}

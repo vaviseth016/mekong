@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     "apps.listings.apps.ListingsConfig",
     "apps.search.apps.SearchConfig",
     "apps.promotions.apps.PromotionsConfig",
+    "apps.chat.apps.ChatConfig",
 ]
 
 MIDDLEWARE = [
