@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import { Inter, Noto_Sans_Khmer } from "next/font/google";
+import { Inter, Kantumruy_Pro } from "next/font/google";
 import "@/styles/globals.css";
 import { TopHeader } from "@/components/layout/TopHeader";
 import { BottomNav } from "@/components/layout/BottomNav";
@@ -10,9 +10,9 @@ import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 import { getServerLang } from "@/lib/i18n/server";
 import { fetchCurrentUserSSR, fetchLocationsSSR } from "@/lib/api/server";
 
-const notoSansKhmer = Noto_Sans_Khmer({
+const kantumruyPro = Kantumruy_Pro({
   subsets: ["khmer", "latin"],
-  variable: "--font-noto-sans-khmer",
+  variable: "--font-kantumruy-pro",
   display: "swap",
 });
 
@@ -96,7 +96,7 @@ export default async function RootLayout({
     <html
       lang={lang}
       data-theme={activeTheme}
-      className={`${notoSansKhmer.variable} ${inter.variable}${isDark ? " dark" : ""}`}
+      className={`${kantumruyPro.variable} ${inter.variable}${isDark ? " dark" : ""}`}
     >
       <body className="min-h-screen flex flex-col bg-background text-foreground antialiased">
         <LanguageProvider initialLang={lang}>

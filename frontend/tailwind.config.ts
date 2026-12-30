@@ -71,7 +71,7 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
-          "var(--font-noto-sans-khmer)",
+          "var(--font-kantumruy-pro)",
           "var(--font-inter)",
           "system-ui",
           "-apple-system",
