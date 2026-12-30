@@ -9,6 +9,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Loader2,
+  Lock,
   Star,
   Trash2,
   Upload,
@@ -37,6 +38,8 @@ import {
   cn,
   formatKhr,
   formatUsd,
+  groupCategoriesByParent,
+  groupLocationsByProvince,
   normalizeNumericInput,
 } from "@/lib/utils";
 
@@ -176,6 +179,16 @@ export function PostListingWizard({
     condition,
     locationId,
   ]);
+
+  const groupedCategories = useMemo(
+    () => groupCategoriesByParent(categories),
+    [categories]
+  );
+
+  const groupedLocations = useMemo(
+    () => groupLocationsByProvince(locations),
+    [locations]
+  );
 
   const selectedCategory = useMemo(
     () => categories.find((c) => c.id === categoryId) ?? null,
@@ -584,40 +597,39 @@ export function PostListingWizard({
                   {t.sell.pickMainCategory}
                 </p>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                  {categories
-                    .filter((c) => !c.parent_id)
-                    .map((root) => {
-                      const activeRootId = selectedCategory?.parent_id || selectedCategory?.id;
-                      const isRootSelected = activeRootId === root.id;
-                      return (
-                        <button
-                          key={root.id}
-                          type="button"
-                          onClick={() => {
-                            setCategoryId(root.id);
-                            setAttributes({});
-                          }}
-                          className={cn(
-                            "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-card border p-2 text-center transition-colors",
-                            isRootSelected
-                              ? "border-primary bg-chip-bg text-chip-fg ring-1 ring-primary"
-                              : "border-border bg-card text-foreground hover:border-primary/60"
-                          )}
-                        >
-                          <CategoryIcon icon={root.icon || root.slug} className="h-5 w-5" />
-                          <span className="line-clamp-2 text-xs font-semibold leading-[1.3]">
-                            {lang === "km" ? root.name_km : root.name_en}
-                          </span>
-                        </button>
-                      );
-                    })}
+                  {groupedCategories.map(({ root }) => {
+                    const activeRootId = selectedCategory?.parent_id || selectedCategory?.id;
+                    const isRootSelected = activeRootId === root.id;
+                    return (
+                      <button
+                        key={root.id}
+                        type="button"
+                        onClick={() => {
+                          setCategoryId(root.id);
+                          setAttributes({});
+                        }}
+                        className={cn(
+                          "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-card border p-2 text-center transition-colors",
+                          isRootSelected
+                            ? "border-primary bg-chip-bg text-chip-fg ring-1 ring-primary"
+                            : "border-border bg-card text-foreground hover:border-primary/60"
+                        )}
+                      >
+                        <CategoryIcon icon={root.icon || root.slug} className="h-5 w-5" />
+                        <span className="line-clamp-2 text-xs font-semibold leading-[1.3]">
+                          {lang === "km" ? root.name_km : root.name_en}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {(() => {
                   const activeRootId = selectedCategory?.parent_id || selectedCategory?.id;
-                  const subs = activeRootId
-                    ? categories.filter((c) => c.parent_id === activeRootId)
-                    : [];
+                  const activeGroup = activeRootId
+                    ? groupedCategories.find((g) => g.root.id === activeRootId)
+                    : undefined;
+                  const subs = activeGroup?.children ?? [];
                   if (subs.length === 0) return null;
                   return (
                     <div className="space-y-2 pt-1">
@@ -650,32 +662,32 @@ export function PostListingWizard({
               </div>
             )}
 
-            <div>
-              <Label htmlFor="sell-category">{t.sell.categoryLabel}</Label>
-              <Select
-                id="sell-category"
-                value={categoryId}
-                onChange={(e) => {
-                  setCategoryId(e.target.value);
-                  setAttributes({});
-                }}
-                disabled={isCategoryLocked}
-                required
+            {selectedCategory && (
+              <div
+                data-testid="selected-category-summary"
+                className="flex flex-wrap items-center gap-2 rounded-card border border-border bg-chip-bg/60 px-3.5 py-2.5 text-sm font-semibold text-chip-fg"
               >
-                <option value="">—</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.parent_id ? "— " : ""}
-                    {lang === "km" ? c.name_km : c.name_en}
-                  </option>
-                ))}
-              </Select>
-              {isCategoryLocked && (
-                <p className="mt-1.5 text-xs text-warning-fg">
-                  {t.sell.categoryLockedNote}
-                </p>
-              )}
-            </div>
+                {isCategoryLocked ? (
+                  <Lock className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                )}
+                <span>
+                  {parentCategory
+                    ? `${lang === "km" ? parentCategory.name_km : parentCategory.name_en} › ${
+                        lang === "km" ? selectedCategory.name_km : selectedCategory.name_en
+                      }`
+                    : lang === "km"
+                    ? selectedCategory.name_km
+                    : selectedCategory.name_en}
+                </span>
+              </div>
+            )}
+            {isCategoryLocked && (
+              <p className="text-xs text-warning-fg">
+                {t.sell.categoryLockedNote}
+              </p>
+            )}
 
             {Object.keys(attributeFields).length > 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border">
@@ -842,12 +854,26 @@ export function PostListingWizard({
                 required
               >
                 <option value="">—</option>
-                {locations.map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.parent_id ? "— " : ""}
-                    {lang === "km" ? loc.name_km : loc.name_en}
-                  </option>
-                ))}
+                {groupedLocations.map(({ province, districts }) => {
+                  const provName = lang === "km" ? province.name_km : province.name_en;
+                  if (districts.length === 0) {
+                    return (
+                      <option key={province.id} value={province.id}>
+                        {provName}
+                      </option>
+                    );
+                  }
+                  return (
+                    <optgroup key={province.id} label={provName}>
+                      <option value={province.id}>{provName}</option>
+                      {districts.map((dist) => (
+                        <option key={dist.id} value={dist.id}>
+                          {lang === "km" ? dist.name_km : dist.name_en}
+                        </option>
+                      ))}
+                    </optgroup>
+                  );
+                })}
               </Select>
             </div>
 

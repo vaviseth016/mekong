@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import type { CategoryItem, LocationItem } from "@/lib/api/types";
 
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
@@ -181,4 +182,50 @@ export function extractSmartSpecChips(
   if (chips.length === 0 && brand) chips.push(String(brand));
 
   return chips.slice(0, 3);
+}
+
+function compareByOrderThenName(
+  a: { sort_order?: number; name_en: string },
+  b: { sort_order?: number; name_en: string }
+): number {
+  const diff = (a.sort_order ?? 0) - (b.sort_order ?? 0);
+  return diff !== 0 ? diff : a.name_en.localeCompare(b.name_en);
+}
+
+export function groupCategoriesByParent(
+  categories: CategoryItem[]
+): Array<{ root: CategoryItem; children: CategoryItem[] }> {
+  const roots = categories.filter((c) => !c.parent_id).sort(compareByOrderThenName);
+  const childrenByParent = new Map<string, CategoryItem[]>();
+  for (const cat of categories) {
+    if (cat.parent_id) {
+      const list = childrenByParent.get(cat.parent_id) ?? [];
+      list.push(cat);
+      childrenByParent.set(cat.parent_id, list);
+    }
+  }
+  return roots.map((root) => ({
+    root,
+    children: (childrenByParent.get(root.id) ?? []).sort(compareByOrderThenName),
+  }));
+}
+
+export function groupLocationsByProvince(
+  locations: LocationItem[]
+): Array<{ province: LocationItem; districts: LocationItem[] }> {
+  const provinces = locations
+    .filter((l) => l.level === "province" || !l.parent_id)
+    .sort(compareByOrderThenName);
+  const districtsByParent = new Map<string, LocationItem[]>();
+  for (const loc of locations) {
+    if (loc.parent_id) {
+      const list = districtsByParent.get(loc.parent_id) ?? [];
+      list.push(loc);
+      districtsByParent.set(loc.parent_id, list);
+    }
+  }
+  return provinces.map((province) => ({
+    province,
+    districts: (districtsByParent.get(province.id) ?? []).sort(compareByOrderThenName),
+  }));
 }

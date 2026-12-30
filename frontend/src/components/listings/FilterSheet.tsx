@@ -14,7 +14,11 @@ import {
 } from "@/components/ui/sheet";
 import type { CategoryItem, LocationItem } from "@/lib/api/types";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
-import { normalizeNumericInput } from "@/lib/utils";
+import {
+  groupCategoriesByParent,
+  groupLocationsByProvince,
+  normalizeNumericInput,
+} from "@/lib/utils";
 
 interface FilterValues {
   q?: string;
@@ -70,21 +74,8 @@ function FilterFormFields({
     current.sort,
   ]);
 
-  const orderedLocations: LocationItem[] = [];
-  const provinces = locations.filter((l) => l.level === "province");
-  const districtsByParent = new Map<string, LocationItem[]>();
-  for (const loc of locations) {
-    if (loc.parent_id) {
-      const list = districtsByParent.get(loc.parent_id) || [];
-      list.push(loc);
-      districtsByParent.set(loc.parent_id, list);
-    }
-  }
-  for (const prov of provinces) {
-    orderedLocations.push(prov);
-    const children = districtsByParent.get(prov.id) || [];
-    for (const d of children) orderedLocations.push(d);
-  }
+  const groupedCategories = groupCategoriesByParent(categories);
+  const groupedLocations = groupLocationsByProvince(locations);
 
   function apply(e: FormEvent) {
     e.preventDefault();
@@ -137,12 +128,30 @@ function FilterFormFields({
           onChange={(e) => setCategory(e.target.value)}
         >
           <option value="">{t.search.all}</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.slug}>
-              {c.parent_id ? "— " : ""}
-              {lang === "km" ? c.name_km : c.name_en}
-            </option>
-          ))}
+          {groupedCategories.map(({ root, children }) => {
+            const rootName = lang === "km" ? root.name_km : root.name_en;
+            if (children.length === 0) {
+              return (
+                <option key={root.id} value={root.slug}>
+                  {rootName}
+                </option>
+              );
+            }
+            return (
+              <optgroup key={root.id} label={rootName}>
+                <option value={root.slug}>
+                  {lang === "km"
+                    ? `ទាំងអស់ក្នុង ${root.name_km}`
+                    : `All ${root.name_en}`}
+                </option>
+                {children.map((sub) => (
+                  <option key={sub.id} value={sub.slug}>
+                    {lang === "km" ? sub.name_km : sub.name_en}
+                  </option>
+                ))}
+              </optgroup>
+            );
+          })}
         </Select>
       </div>
 
@@ -154,12 +163,26 @@ function FilterFormFields({
           onChange={(e) => setLocation(e.target.value)}
         >
           <option value="">{t.header.allLocations}</option>
-          {orderedLocations.map((loc) => (
-            <option key={loc.id} value={loc.slug}>
-              {loc.parent_id ? "— " : ""}
-              {lang === "km" ? loc.name_km : loc.name_en}
-            </option>
-          ))}
+          {groupedLocations.map(({ province, districts }) => {
+            const provName = lang === "km" ? province.name_km : province.name_en;
+            if (districts.length === 0) {
+              return (
+                <option key={province.id} value={province.slug}>
+                  {provName}
+                </option>
+              );
+            }
+            return (
+              <optgroup key={province.id} label={provName}>
+                <option value={province.slug}>{provName}</option>
+                {districts.map((loc) => (
+                  <option key={loc.id} value={loc.slug}>
+                    {lang === "km" ? loc.name_km : loc.name_en}
+                  </option>
+                ))}
+              </optgroup>
+            );
+          })}
         </Select>
       </div>
 

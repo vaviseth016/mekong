@@ -28,17 +28,18 @@ test.describe("Auth BFF Cookies & Seller Lifecycle", () => {
     ).toBeVisible({ timeout: 20_000 });
     await page.getByRole("button", { name: /^បន្ត$|^Next$/i }).click();
 
-    // Step 2: Select a category without mandatory dynamic attributes
-    const catSelect = page.locator("#sell-category");
-    const catValue = await catSelect.evaluate((el) => {
-      const sel = el as HTMLSelectElement;
-      const match = Array.from(sel.options).find((o) =>
-        /appliances|ម៉ាស៊ីន|general|ទំនិញទូទៅ/i.test(o.text)
-      );
-      return match?.value || sel.options[1]?.value || "";
-    });
-    expect(catValue).not.toBe("");
-    await catSelect.selectOption(catValue);
+    // Step 2: Select a category without mandatory dynamic attributes via visual picker
+    const generalCatBtn = page
+      .locator("main form button", { hasText: /ទំនិញទូទៅ|General/i })
+      .first();
+    if ((await generalCatBtn.count()) > 0) {
+      await generalCatBtn.click();
+    } else {
+      await page.locator("main form .grid button").first().click();
+    }
+    await expect(
+      page.locator('[data-testid="selected-category-summary"]')
+    ).toBeVisible();
     await page.getByRole("button", { name: /^បន្ត$|^Next$/i }).click();
 
     // Step 3: Fill title, description, and Khmer-digit price
