@@ -520,5 +520,40 @@
     "unreadBadgeLabel": "Unread messages",
     "viewListing": "View listing",
     "confirmBlock": "Block this conversation?"
+  },
+  "trust": {
+    "tierNew": "New Member",
+    "tierVerified": "Verified Seller",
+    "tierTrusted": "Trusted Seller",
+    "tierTopSeller": "Mekong Top Seller",
+    "follow": "Follow",
+    "following": "Following",
+    "followers": "Followers",
+    "reviewsTitle": "Buyer Reviews",
+    "noReviewsYet": "No reviews yet",
+    "reviewCountLabel": "reviews",
+    "rateSeller": "Rate seller",
+    "selectChatLabel": "Listing you chatted about",
+    "ratingLabel": "Star rating",
+    "tagsLabel": "Highlights (optional)",
+    "commentLabel": "Comment (optional)",
+    "commentPlaceholder": "Share your experience with this seller...",
+    "submitReview": "Submit Review",
+    "submittingReview": "Submitting...",
+    "reviewSubmitted": "Thank you! Your review has been published.",
+    "chatRequiredHint": "To prevent fake reviews, only buyers who have exchanged messages with this seller can leave a review.",
+    "replySpeedFast": "Fast reply (~{mins} min)",
+    "replySpeedHours": "Replies in ~{hours}h",
+    "replyRate": "{pct}% reply rate",
+    "officialShopGrant": "Set Top Shop",
+    "officialShopRevoke": "Remove Top Shop",
+    "officialShopBadge": "Top Shop",
+    "tags": {
+      "item_as_described": "Item as described",
+      "fast_reply": "Fast reply",
+      "punctual_meetup": "Punctual meetup",
+      "fair_price": "Fair price",
+      "friendly_seller": "Friendly seller"
+    }
   }
 }

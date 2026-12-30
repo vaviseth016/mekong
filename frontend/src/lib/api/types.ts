@@ -59,6 +59,8 @@ export interface ListingRefTag {
   name_en: string;
 }
 
+export type TrustTier = "new" | "verified" | "trusted" | "top_seller";
+
 export interface SellerSummary {
   id: string;
   username?: string | null;
@@ -67,6 +69,13 @@ export interface SellerSummary {
   is_phone_verified?: boolean;
   avatar_url?: string;
   joined_at?: string;
+  trust_tier?: TrustTier;
+  is_official_shop?: boolean;
+  followers_count?: number;
+  reviews_count?: number;
+  avg_rating?: number | null;
+  response_rate_pct?: number | null;
+  avg_response_minutes?: number | null;
 }
 
 export interface ListingCardItem {
@@ -164,6 +173,38 @@ export interface PrivateUser {
   created_at: string;
 }
 
+export interface EligibleReviewConversation {
+  conversation_id: string;
+  listing_id: string | null;
+  listing_title: string;
+}
+
+export interface SellerReviewItem {
+  id: string;
+  seller_id: string;
+  reviewer: {
+    id: string;
+    username?: string | null;
+    display_name: string;
+    avatar_url: string;
+  };
+  listing_id: string | null;
+  listing_title: string;
+  rating: number;
+  tags: string[];
+  comment: string;
+  created_at: string;
+}
+
+export interface SellerReviewsResponse {
+  items: SellerReviewItem[];
+  summary: {
+    reviews_count: number;
+    avg_rating: number | null;
+    tag_counts: Record<string, number>;
+  };
+}
+
 export interface PublicSellerProfile {
   id: string;
   username?: string | null;
@@ -174,6 +215,15 @@ export interface PublicSellerProfile {
   default_province_en?: string;
   is_verified_contact: boolean;
   is_phone_verified?: boolean;
+  is_official_shop?: boolean;
+  trust_tier?: TrustTier;
+  followers_count?: number;
+  is_following?: boolean;
+  reviews_count?: number;
+  avg_rating?: number | null;
+  response_rate_pct?: number | null;
+  avg_response_minutes?: number | null;
+  eligible_conversations?: EligibleReviewConversation[];
   joined_at: string;
   active_listings_count: number;
   sold_listings_count: number;
@@ -305,6 +355,7 @@ export interface AdminUserItem {
   status: string;
   is_identity_verified: boolean;
   is_phone_verified: boolean;
+  is_official_shop?: boolean;
   email_verified_at: string | null;
   active_listings_count: number;
   created_at: string;

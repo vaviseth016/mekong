@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { BadgeCheck, Clock, Eye, MapPin } from "lucide-react";
+import { Clock, Eye, MapPin, Star, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { ContactRevealBox } from "@/components/listings/ContactRevealBox";
 import { StartChatButton } from "@/components/chat/StartChatButton";
+import { TrustTierBadge } from "@/components/seller/TrustTierBadge";
+import { FollowSellerButton } from "@/components/seller/FollowSellerButton";
 import { ImageGallery } from "@/components/listings/ImageGallery";
 import { ListingCard } from "@/components/listings/ListingCard";
 import { ReportModal } from "@/components/listings/ReportModal";
@@ -304,12 +306,53 @@ export default async function ListingDetailPage({
                     <span className="font-bold text-foreground truncate">
                       {detail.seller.display_name}
                     </span>
-                    {detail.seller.is_verified_contact && (
-                      <Badge variant="verified">
-                        <BadgeCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                        <span>{t.listing.verifiedSeller}</span>
-                      </Badge>
+                    <TrustTierBadge tier={detail.seller.trust_tier} hideNew />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                    {(detail.seller.reviews_count ?? 0) > 0 &&
+                      detail.seller.avg_rating !== null &&
+                      detail.seller.avg_rating !== undefined && (
+                        <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                          <Star
+                            className="h-3.5 w-3.5 fill-amber-400 text-amber-500"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                          <span>{detail.seller.avg_rating.toFixed(1)}</span>
+                          <span className="text-muted-foreground font-normal">
+                            ({detail.seller.reviews_count})
+                          </span>
+                        </span>
+                      )}
+                    {(detail.seller.followers_count ?? 0) > 0 && (
+                      <span className="inline-flex items-center gap-1">
+                        <Users className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>
+                          {detail.seller.followers_count} {t.trust.followers}
+                        </span>
+                      </span>
                     )}
+                    {detail.seller.avg_response_minutes ? (
+                      <span className="inline-flex items-center gap-1 text-primary font-medium">
+                        <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>
+                          {detail.seller.avg_response_minutes < 60
+                            ? t.trust.replySpeedFast.replace(
+                                "{mins}",
+                                String(detail.seller.avg_response_minutes)
+                              )
+                            : t.trust.replySpeedHours.replace(
+                                "{hours}",
+                                String(
+                                  Math.max(
+                                    1,
+                                    Math.round(detail.seller.avg_response_minutes / 60)
+                                  )
+                                )
+                              )}
+                        </span>
+                      </span>
+                    ) : null}
                   </div>
                   {detail.seller.joined_at && (
                     <p className="text-xs text-muted-foreground">
@@ -319,11 +362,20 @@ export default async function ListingDetailPage({
                   )}
                 </div>
               </div>
-              <Button asChild variant="outline" size="sm" className="w-full">
-                <Link href={`/u/${detail.seller.username || detail.seller.id}`}>
-                  {t.listing.viewProfile}
-                </Link>
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button asChild variant="outline" size="sm" className="flex-1">
+                  <Link href={`/u/${detail.seller.username || detail.seller.id}`}>
+                    {t.listing.viewProfile}
+                  </Link>
+                </Button>
+                <FollowSellerButton
+                  sellerId={detail.seller.id}
+                  sellerRef={detail.seller.username || detail.seller.id}
+                  initialFollowing={false}
+                  initialFollowersCount={detail.seller.followers_count ?? 0}
+                  currentUserId={currentUser?.id ?? null}
+                />
+              </div>
             </div>
           </div>
 

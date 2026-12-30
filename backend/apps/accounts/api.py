@@ -15,11 +15,12 @@ from apps.common.security import get_trusted_client_ip, hash_ip
 from apps.media.services import MediaService
 from apps.moderation.services import AuditLogService
 
-from .auth import AuthBearer, require_admin, require_moderator
+from .auth import AuthBearer, get_optional_user, require_admin, require_moderator
 from .models import User
 from .passkeys import PasskeyService
 from .services import AuthService
 from .telegram_bot import TelegramBotNotifier, TelegramBotService
+from .trust import SellerTrustService
 
 router = Router()
 
@@ -349,9 +350,80 @@ def delete_me(request, payload: DeleteAccountIn):
     return resp
 
 
+class AdminOfficialShopIn(Schema):
+    is_official_shop: bool
+
+
+class CreateReviewIn(Schema):
+    conversation_id: UUID
+    rating: int
+    tags: list[str] = []
+    comment: str = ""
+
+
 @router.get("/sellers/{seller_id}")
 def get_seller_profile(request, seller_id: str):
-    return AuthService.get_public_seller_profile(seller_id)
+    return AuthService.get_public_seller_profile(seller_id, viewer=get_optional_user(request))
+
+
+@router.post("/sellers/{seller_id}/follow", auth=AuthBearer())
+def follow_seller(request, seller_id: str):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    return SellerTrustService.set_follow(
+        follower=request.auth,
+        seller_ref=seller_id,
+        follow=True,
+        ip_hash=ip_hash,
+    )
+
+
+@router.delete("/sellers/{seller_id}/follow", auth=AuthBearer())
+def unfollow_seller(request, seller_id: str):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    return SellerTrustService.set_follow(
+        follower=request.auth,
+        seller_ref=seller_id,
+        follow=False,
+        ip_hash=ip_hash,
+    )
+
+
+@router.get("/sellers/{seller_id}/reviews")
+def list_seller_reviews(request, seller_id: str, limit: int = 20):
+    return SellerTrustService.list_reviews(seller_ref=seller_id, limit=limit)
+
+
+@router.post("/sellers/{seller_id}/reviews", auth=AuthBearer())
+def submit_seller_review(request, seller_id: str, payload: CreateReviewIn):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    result = SellerTrustService.submit_review(
+        reviewer=request.auth,
+        seller_ref=seller_id,
+        conversation_id=payload.conversation_id,
+        rating=payload.rating,
+        tags=payload.tags,
+        comment=payload.comment,
+        ip_hash=ip_hash,
+    )
+    return JsonResponse(result, status=201)
+
+
+@router.get("/me/following", auth=AuthBearer())
+def list_my_following(request, limit: int = 30):
+    return {"items": SellerTrustService.list_following(user=request.auth, limit=limit)}
+
+
+@router.post("/admin/users/{user_id}/official-shop", auth=AuthBearer())
+def admin_set_official_shop(request, user_id: UUID, payload: AdminOfficialShopIn):
+    require_admin(request.auth)
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    user = SellerTrustService.admin_set_official_shop(
+        actor=request.auth,
+        target_user_id=user_id,
+        is_official_shop=payload.is_official_shop,
+        ip_hash=ip_hash,
+    )
+    return {"id": str(user.id), "is_official_shop": bool(user.is_official_shop)}
 
 
 @router.post("/users/me/telegram-link", auth=AuthBearer())

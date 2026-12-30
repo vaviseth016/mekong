@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.utils import timezone
 
+from apps.accounts.trust import SellerTrustService
 from apps.media.services import MediaService
 
 from .models import Category, Listing, Location
@@ -105,6 +106,7 @@ def serialize_listing_detail(listing: Listing, *, is_favorited: bool = False) ->
                 "is_verified_contact": listing.seller.is_verified_contact,
                 "is_phone_verified": listing.seller.is_phone_verified,
                 "joined_at": listing.seller.created_at.isoformat(),
+                **SellerTrustService.get_public_trust_metrics(listing.seller),
             },
             "sold_at": listing.sold_at.isoformat() if listing.sold_at else None,
             "created_at": listing.created_at.isoformat(),

@@ -8,6 +8,7 @@ import type {
   LocationItem,
   PrivateUser,
   PublicSellerProfile,
+  SellerReviewsResponse,
 } from "./types";
 
 async function resolveRequestAccessToken(): Promise<string | undefined> {
@@ -97,7 +98,22 @@ export async function fetchSellerProfileSSR(
   sellerId: string
 ): Promise<PublicSellerProfile | null> {
   return ssrFetch<PublicSellerProfile>(
-    `sellers/${encodeURIComponent(sellerId)}`
+    `sellers/${encodeURIComponent(sellerId)}`,
+    { auth: true }
+  );
+}
+
+export async function fetchSellerReviewsSSR(
+  sellerId: string
+): Promise<SellerReviewsResponse> {
+  const data = await ssrFetch<SellerReviewsResponse>(
+    `sellers/${encodeURIComponent(sellerId)}/reviews?limit=20`
+  );
+  return (
+    data ?? {
+      items: [],
+      summary: { reviews_count: 0, avg_rating: null, tag_counts: {} },
+    }
   );
 }
 

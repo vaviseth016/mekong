@@ -14,6 +14,7 @@ import {
   Mic,
   Send,
   ShieldAlert,
+  Star,
   Trash2,
   Volume2,
   VolumeX,
@@ -1048,6 +1049,20 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
                       </Badge>
                     )}
                   </div>
+                  {activeConv.role === "buyer" &&
+                    activeConv.counterparty.is_active &&
+                    messages.some((m) => m.sender_id === currentUser.id) &&
+                    messages.some((m) => m.sender_id !== currentUser.id) && (
+                      <Link
+                        href={`/u/${encodeURIComponent(
+                          activeConv.counterparty.username || activeConv.counterparty.id
+                        )}#reviews`}
+                        className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-chip border border-amber-500/40 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 hover:opacity-85 transition-opacity dark:border-amber-400/40 dark:bg-amber-950/60 dark:text-amber-300"
+                      >
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-500" strokeWidth={2} aria-hidden="true" />
+                        <span>{t.trust.rateSeller}</span>
+                      </Link>
+                    )}
                 </div>
               </div>
 

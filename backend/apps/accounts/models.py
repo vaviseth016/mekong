@@ -61,6 +61,7 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDv7TimestampedModel):
     telegram_username = models.CharField(max_length=32, null=True, blank=True, db_index=True)
     default_province_id = models.UUIDField(null=True, blank=True)
     is_verified_contact = models.BooleanField(default=False)
+    is_official_shop = models.BooleanField(default=False, db_index=True)
 
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE, db_index=True)
     is_staff = models.BooleanField(default=False)
@@ -168,3 +169,67 @@ class PasskeyCredential(UUIDv7TimestampedModel):
 
     def __str__(self) -> str:
         return f"{self.device_name} ({self.user_id})"
+
+
+class SellerFollow(UUIDv7TimestampedModel):
+    """eBay-style seller follow relationship (follower -> seller)."""
+
+    follower = models.ForeignKey(User, on_delete=models.CASCADE, related_name="following_sellers")
+    seller = models.ForeignKey(User, on_delete=models.CASCADE, related_name="seller_followers")
+
+    class Meta:
+        db_table = "seller_follows"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["follower", "seller"],
+                name="uq_seller_follow_pair",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["seller", "-created_at"], name="idx_seller_follow_seller"),
+            models.Index(fields=["follower", "-created_at"], name="idx_seller_follow_follower"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.follower_id} -> {self.seller_id}"
+
+
+class SellerReview(UUIDv7TimestampedModel):
+    """Chat-gated anti-fake seller review linked to a verified two-way conversation."""
+
+    seller = models.ForeignKey(User, on_delete=models.CASCADE, related_name="received_reviews")
+    reviewer = models.ForeignKey(User, on_delete=models.CASCADE, related_name="given_reviews")
+    conversation = models.ForeignKey(
+        "chat.Conversation",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviews",
+    )
+    listing = models.ForeignKey(
+        "listings.Listing",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="seller_reviews",
+    )
+    listing_title_snapshot = models.CharField(max_length=160, blank=True, default="")
+    rating = models.PositiveSmallIntegerField()
+    tags = models.JSONField(default=list, blank=True)
+    comment = models.TextField(max_length=500, blank=True, default="")
+    is_hidden = models.BooleanField(default=False, db_index=True)
+
+    class Meta:
+        db_table = "seller_reviews"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["seller", "reviewer", "conversation"],
+                name="uq_seller_review_pair_conv",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["seller", "is_hidden", "-created_at"], name="idx_seller_review_feed"),
+        ]
+
+    def __str__(self) -> str:
+        return f"Review {self.rating}* for {self.seller_id} by {self.reviewer_id}"

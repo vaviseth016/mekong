@@ -8,6 +8,7 @@ import {
   Bell,
   CheckCircle2,
   ClipboardList,
+  Crown,
   Flag,
   FolderTree,
   LayoutDashboard,
@@ -292,6 +293,22 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
       await loadTab("users");
     } catch (err) {
       setError(localizeApiError(err, lang, "Could not verify email."));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleToggleOfficialShop(userId: string, nextValue: boolean) {
+    setBusyId(userId);
+    setError(null);
+    try {
+      await bffFetch(`admin/users/${userId}/official-shop`, {
+        method: "POST",
+        body: JSON.stringify({ is_official_shop: nextValue }),
+      });
+      await loadTab("users");
+    } catch (err) {
+      setError(localizeApiError(err, lang, "Could not update official shop badge."));
     } finally {
       setBusyId(null);
     }
@@ -887,6 +904,12 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                         ) : (
                           <Badge variant="warning">{t.admin.unverifiedLabel}</Badge>
                         )}
+                        {u.is_official_shop && (
+                          <span className="inline-flex items-center gap-1 rounded-chip border border-amber-500/40 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:border-amber-400/40 dark:bg-amber-950/60 dark:text-amber-300">
+                            <Crown className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                            <span>{t.trust.officialShopBadge}</span>
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-muted-foreground break-all tabular-nums">
                         {u.email || "—"}
@@ -901,6 +924,28 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {isSuperAdmin && (
+                      <Button
+                        type="button"
+                        variant={u.is_official_shop ? "secondary" : "outline"}
+                        size="sm"
+                        disabled={busyId === u.id}
+                        onClick={() =>
+                          void handleToggleOfficialShop(u.id, !u.is_official_shop)
+                        }
+                      >
+                        <Crown
+                          className="h-4 w-4 text-amber-600 dark:text-amber-400"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {u.is_official_shop
+                            ? t.trust.officialShopRevoke
+                            : t.trust.officialShopGrant}
+                        </span>
+                      </Button>
+                    )}
                     {isSuperAdmin && u.email && !u.email_verified_at && (
                       <Button
                         type="button"

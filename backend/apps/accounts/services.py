@@ -657,20 +657,13 @@ class AuthService:
         )
 
     @staticmethod
-    def get_public_seller_profile(seller_ref) -> dict:
+    def get_public_seller_profile(seller_ref, *, viewer: User | None = None) -> dict:
         from apps.listings.models import Listing, Location
 
-        ref_str = str(seller_ref).strip()
-        user = None
-        try:
-            parsed_uuid = UUID(ref_str)
-            user = User.objects.filter(id=parsed_uuid, status=User.Status.ACTIVE).first()
-        except ValueError:
-            handle = ref_str.lstrip("@").lower()
-            if handle:
-                user = User.objects.filter(username=handle, status=User.Status.ACTIVE).first()
-        if not user:
-            raise NotFoundError("Seller not found.")
+        from .models import SellerFollow
+        from .trust import SellerTrustService
+
+        user = SellerTrustService.resolve_active_seller(seller_ref)
         active_count = Listing.objects.filter(seller=user, status=Listing.Status.ACTIVE).count()
         sold_count = Listing.objects.filter(seller=user, status=Listing.Status.SOLD).count()
         province_km = ""
@@ -680,6 +673,14 @@ class AuthService:
             if loc:
                 province_km = loc.name_km
                 province_en = loc.name_en
+
+        trust = SellerTrustService.get_public_trust_metrics(user)
+        is_following = False
+        eligible_conversations: list[dict] = []
+        if viewer is not None and viewer.id != user.id:
+            is_following = SellerFollow.objects.filter(follower=viewer, seller=user).exists()
+            eligible_conversations = SellerTrustService.get_eligible_conversations(user, viewer)
+
         return {
             "id": str(user.id),
             "username": user.username,
@@ -693,6 +694,9 @@ class AuthService:
             "joined_at": user.created_at.isoformat(),
             "active_listings_count": active_count,
             "sold_listings_count": sold_count,
+            "is_following": is_following,
+            "eligible_conversations": eligible_conversations,
+            **trust,
         }
 
     @classmethod
@@ -806,6 +810,7 @@ class AuthService:
                 "status": u.status,
                 "is_identity_verified": u.is_identity_verified,
                 "is_phone_verified": u.is_phone_verified,
+                "is_official_shop": bool(u.is_official_shop),
                 "email_verified_at": u.email_verified_at.isoformat() if u.email_verified_at else None,
                 "active_listings_count": int(getattr(u, "active_listings_count", 0)),
                 "created_at": u.created_at.isoformat(),

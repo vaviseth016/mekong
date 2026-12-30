@@ -520,5 +520,40 @@
     "unreadBadgeLabel": "សារមិនទាន់អាន",
     "viewListing": "មើលទំនិញ",
     "confirmBlock": "តើអ្នកប្រាកដថាចង់បិទការជជែកនេះមែនទេ?"
+  },
+  "trust": {
+    "tierNew": "សមាជិកថ្មី",
+    "tierVerified": "អ្នកលក់ផ្ទៀងផ្ទាត់",
+    "tierTrusted": "អ្នកលក់ទុកចិត្ត",
+    "tierTopSeller": "ហាងឆ្នើមមេគង្គ",
+    "follow": "តាមដានហាង",
+    "following": "កំពុងតាមដាន",
+    "followers": "អ្នកតាមដាន",
+    "reviewsTitle": "ការវាយតម្លៃពីអ្នកទិញ",
+    "noReviewsYet": "មិនទាន់មានការវាយតម្លៃនៅឡើយ",
+    "reviewCountLabel": "ការវាយតម្លៃ",
+    "rateSeller": "វាយតម្លៃអ្នកលក់",
+    "selectChatLabel": "ទំនិញដែលអ្នកបានជជែក",
+    "ratingLabel": "ពិន្ទុផ្កាយ",
+    "tagsLabel": "ចំណុចលេចធ្លោ (ស្រេចចិត្ត)",
+    "commentLabel": "មតិបន្ថែម (ស្រេចចិត្ត)",
+    "commentPlaceholder": "ចែករំលែកបទពិសោធន៍ទិញ-លក់ជាមួយអ្នកលក់នេះ...",
+    "submitReview": "ផ្ញើការវាយតម្លៃ",
+    "submittingReview": "កំពុងផ្ញើ...",
+    "reviewSubmitted": "អរគុណ! ការវាយតម្លៃរបស់អ្នកត្រូវបានរក្សាទុក។",
+    "chatRequiredHint": "ដើម្បីការពារការវាយតម្លៃក្លែងក្លាយ មានតែអ្នកទិញដែលធ្លាប់ជជែកឆ្លើយឆ្លងគ្នាពិតជាមួយអ្នកលក់ប៉ុណ្ណោះ ទើបអាចវាយតម្លៃបាន។",
+    "replySpeedFast": "ឆ្លើយតបលឿន (~{mins} នាទី)",
+    "replySpeedHours": "ឆ្លើយតបក្នុង ~{hours} ម៉ោង",
+    "replyRate": "អត្រាឆ្លើយតប {pct}%",
+    "officialShopGrant": "ដាក់ហាងឆ្នើម",
+    "officialShopRevoke": "ដកហាងឆ្នើម",
+    "officialShopBadge": "ហាងឆ្នើម",
+    "tags": {
+      "item_as_described": "ទំនិញដូចរូប",
+      "fast_reply": "ឆ្លើយតបលឿន",
+      "punctual_meetup": "គោរពពេលវេលា",
+      "fair_price": "តម្លៃសមរម្យ",
+      "friendly_seller": "រួសរាយរាក់ទាក់"
+    }
   }
 }
