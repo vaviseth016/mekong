@@ -4,12 +4,16 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
   Ban,
+  Bell,
   CheckCircle2,
   ClipboardList,
   Flag,
   LayoutDashboard,
+  Link2,
   Loader2,
+  Mail,
   RefreshCw,
+  Send,
   Shield,
   Trash2,
   XCircle,
@@ -19,10 +23,11 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
-import { ApiClientError, bffFetch } from "@/lib/api/client";
+import { bffFetch, localizeApiError } from "@/lib/api/client";
 import type {
   AdminAuditLogItem,
   AdminBlocklistItem,
+  AdminIntegrationsStatus,
   AdminOverview,
   AdminReportItem,
   BoostOrderItem,
@@ -38,13 +43,16 @@ interface AdminDashboardClientProps {
 }
 
 export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const [tab, setTab] = useState<AdminTab>("overview");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [integrations, setIntegrations] = useState<AdminIntegrationsStatus | null>(null);
+  const [integrationMsg, setIntegrationMsg] = useState<string | null>(null);
+  const [integrationBusy, setIntegrationBusy] = useState<string | null>(null);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogItem[]>([]);
   const [reports, setReports] = useState<AdminReportItem[]>([]);
   const [boosts, setBoosts] = useState<BoostOrderItem[]>([]);
@@ -61,12 +69,14 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
     setError(null);
     try {
       if (target === "overview") {
-        const [ov, logs] = await Promise.all([
+        const [ov, logs, ints] = await Promise.all([
           bffFetch<AdminOverview>("admin/overview"),
           bffFetch<{ items: AdminAuditLogItem[] }>("admin/audit-logs?limit=100"),
+          bffFetch<AdminIntegrationsStatus>("admin/integrations/status").catch(() => null),
         ]);
         setOverview(ov);
         setAuditLogs(logs.items || []);
+        setIntegrations(ints);
       } else if (target === "reports") {
         const res = await bffFetch<{ items: AdminReportItem[] }>(
           "admin/reports?status=open"
@@ -84,13 +94,29 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
         setBlocklist(res.items || []);
       }
     } catch (err) {
-      setError(
-        err instanceof ApiClientError ? err.message : "Failed to load admin data."
-      );
+      setError(localizeApiError(err, lang, "Failed to load admin data."));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [lang]);
+
+  async function handleIntegrationAction(
+    actionKey: "webhook" | "alert" | "email",
+    endpoint: string,
+    successMessage: string
+  ) {
+    setIntegrationBusy(actionKey);
+    setIntegrationMsg(null);
+    setError(null);
+    try {
+      await bffFetch(endpoint, { method: "POST", body: "{}" });
+      setIntegrationMsg(successMessage);
+    } catch (err) {
+      setError(localizeApiError(err, lang, "Integration action failed."));
+    } finally {
+      setIntegrationBusy(null);
+    }
+  }
 
   useEffect(() => {
     void loadTab(tab);
@@ -114,7 +140,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
       });
       await loadTab("reports");
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Action failed.");
+      setError(localizeApiError(err, lang, "Action failed."));
     } finally {
       setBusyId(null);
     }
@@ -136,7 +162,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
       });
       await loadTab("boosts");
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Boost review failed.");
+      setError(localizeApiError(err, lang, "Boost review failed."));
     } finally {
       setBusyId(null);
     }
@@ -160,9 +186,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
       setBlockReason("");
       await loadTab("blocklist");
     } catch (err) {
-      setError(
-        err instanceof ApiClientError ? err.message : "Could not add blocklist item."
-      );
+      setError(localizeApiError(err, lang, "Could not add blocklist item."));
     } finally {
       setAddingBlock(false);
     }
@@ -175,9 +199,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
       await bffFetch(`admin/blocklist/${blockId}`, { method: "DELETE" });
       setBlocklist((prev) => prev.filter((item) => item.id !== blockId));
     } catch (err) {
-      setError(
-        err instanceof ApiClientError ? err.message : "Could not remove item."
-      );
+      setError(localizeApiError(err, lang, "Could not remove item."));
     } finally {
       setBusyId(null);
     }
@@ -290,6 +312,145 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                 </div>
               ))}
             </div>
+          )}
+
+          {integrations && (
+            <section className="rounded-card border border-border bg-card p-4 sm:p-5 shadow-card space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
+                  <Link2 className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t.admin.integrationsTitle}</span>
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-btn border border-border bg-muted/30 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <Mail className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{t.admin.emailService}</span>
+                    </span>
+                    <Badge variant={integrations.email_configured ? "verified" : "warning"}>
+                      {integrations.email_configured ? t.admin.statusReady : t.admin.statusNotConfigured}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground break-all">
+                    {integrations.email_backend}
+                    {integrations.default_from_email ? ` • ${integrations.default_from_email}` : ""}
+                  </p>
+                </div>
+
+                <div className="rounded-btn border border-border bg-muted/30 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <Send className="h-3.5 w-3.5 text-telegram" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{t.admin.telegramBot}</span>
+                    </span>
+                    <Badge variant={integrations.telegram_bot_configured ? "verified" : "warning"}>
+                      {integrations.telegram_bot_configured ? t.admin.statusReady : t.admin.statusNotConfigured}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground break-all">
+                    {integrations.telegram_bot_username ? `@${integrations.telegram_bot_username}` : "—"}
+                  </p>
+                </div>
+
+                <div className="rounded-btn border border-border bg-muted/30 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <Bell className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{t.admin.adminAlerts}</span>
+                    </span>
+                    <Badge
+                      variant={
+                        integrations.admin_alert_backend === "telegram" &&
+                        integrations.admin_telegram_chat_id_set
+                          ? "verified"
+                          : "warning"
+                      }
+                    >
+                      {integrations.admin_alert_backend === "telegram" &&
+                      integrations.admin_telegram_chat_id_set
+                        ? t.admin.statusReady
+                        : t.admin.statusNotConfigured}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {integrations.admin_alert_backend}
+                  </p>
+                </div>
+              </div>
+
+              {integrationMsg && (
+                <Alert variant="verified">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <AlertDescription className="khmer-safe">{integrationMsg}</AlertDescription>
+                </Alert>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!integrations.telegram_bot_configured || integrationBusy !== null}
+                  onClick={() =>
+                    void handleIntegrationAction(
+                      "webhook",
+                      "admin/telegram/setup-webhook",
+                      t.admin.webhookRegisteredMsg
+                    )
+                  }
+                >
+                  {integrationBusy === "webhook" && (
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{t.admin.setupWebhookBtn}</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    integrations.admin_alert_backend !== "telegram" ||
+                    !integrations.admin_telegram_chat_id_set ||
+                    integrationBusy !== null
+                  }
+                  onClick={() =>
+                    void handleIntegrationAction(
+                      "alert",
+                      "admin/telegram/test-alert",
+                      t.admin.testAlertSentMsg
+                    )
+                  }
+                >
+                  {integrationBusy === "alert" && (
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{t.admin.testAlertBtn}</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!integrations.email_configured || integrationBusy !== null}
+                  onClick={() =>
+                    void handleIntegrationAction(
+                      "email",
+                      "admin/email/test",
+                      t.admin.testEmailSentMsg
+                    )
+                  }
+                >
+                  {integrationBusy === "email" && (
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{t.admin.testEmailBtn}</span>
+                </Button>
+              </div>
+            </section>
           )}
 
           <section className="rounded-card border border-border bg-card p-4 sm:p-5 shadow-card space-y-3">

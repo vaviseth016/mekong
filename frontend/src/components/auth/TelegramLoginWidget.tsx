@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Send } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ApiClientError, authPost } from "@/lib/api/client";
+import { authPost, localizeApiError } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 
 interface TelegramAuthUser {
@@ -22,7 +22,7 @@ type TelegramWindow = Window & {
 };
 
 export function TelegramLoginWidget() {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(false);
@@ -51,11 +51,7 @@ export function TelegramLoginWidget() {
         router.push("/me/profile");
         router.refresh();
       } catch (err) {
-        setError(
-          err instanceof ApiClientError
-            ? err.message
-            : "Telegram login failed."
-        );
+        setError(localizeApiError(err, lang, "Telegram login failed."));
       } finally {
         setLoading(false);
       }
@@ -77,7 +73,11 @@ export function TelegramLoginWidget() {
       delete win.onMekongTelegramAuth;
       container.innerHTML = "";
     };
-  }, [botUsername, router]);
+  }, [botUsername, lang, router]);
+
+  if (!botUsername) {
+    return null;
+  }
 
   return (
     <div className="border-t border-border pt-4 space-y-2.5 text-center">
@@ -86,21 +86,15 @@ export function TelegramLoginWidget() {
         <span>{t.auth.telegramLoginTitle}</span>
       </div>
 
-      {botUsername ? (
-        <div className="flex flex-col items-center gap-2">
-          <div ref={containerRef} className="flex justify-center min-h-[44px]" />
-          {loading && (
-            <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
-              <span>{t.auth.telegramLoggingIn}</span>
-            </div>
-          )}
-        </div>
-      ) : (
-        <p className="text-xs text-muted-foreground">
-          {t.auth.telegramLoginNote}
-        </p>
-      )}
+      <div className="flex flex-col items-center gap-2">
+        <div ref={containerRef} className="flex justify-center min-h-[44px]" />
+        {loading && (
+          <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+            <span>{t.auth.telegramLoggingIn}</span>
+          </div>
+        )}
+      </div>
 
       {error && (
         <Alert variant="destructive" className="text-left">

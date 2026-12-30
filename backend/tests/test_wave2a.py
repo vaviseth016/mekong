@@ -381,3 +381,126 @@ def test_enriched_search_text_and_saved_search_early_exit(make_user, ref_data):
         publish=True,
     )
     assert SavedSearchService.dispatch_alerts() == 1
+
+
+@pytest.mark.django_db
+@override_settings(
+    TELEGRAM_BOT_TOKEN="12345:TEST_TOKEN",
+    TELEGRAM_BOT_USERNAME="mekong_test_bot",
+    TELEGRAM_WEBHOOK_SECRET="wh-secret-999",
+    ADMIN_ALERT_BACKEND="telegram",
+    ADMIN_TELEGRAM_CHAT_ID="999111222",
+    EMAIL_ADAPTER_BACKEND="resend",
+    RESEND_API_KEY="re_test_999",
+)
+def test_telegram_commands_webhook_resilience_and_admin_integrations(make_user):
+    from unittest.mock import MagicMock, patch
+
+    client = Client()
+
+    # Plain /start and /myid commands
+    with patch("apps.accounts.telegram_bot.TelegramBotNotifier.send_message", return_value=True) as mock_send:
+        r_start = client.post(
+            "/api/v1/telegram/webhook",
+            data=json.dumps(
+                {"message": {"from": {"id": 424242}, "chat": {"id": 424242}, "text": "/start"}}
+            ),
+            content_type="application/json",
+            HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="wh-secret-999",
+        )
+        assert r_start.status_code == 200
+        assert r_start.json()["handled"] == "welcome"
+        assert mock_send.called
+
+        r_myid = client.post(
+            "/api/v1/telegram/webhook",
+            data=json.dumps(
+                {"message": {"from": {"id": 424242}, "chat": {"id": 424242}, "text": "/myid"}}
+            ),
+            content_type="application/json",
+            HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="wh-secret-999",
+        )
+        assert r_myid.status_code == 200
+        assert r_myid.json()["handled"] == "myid"
+        assert r_myid.json()["chat_id"] == 424242
+
+    # Wrong webhook secret still returns 403
+    r_bad_secret = client.post(
+        "/api/v1/telegram/webhook",
+        data=json.dumps({"message": {}}),
+        content_type="application/json",
+        HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="wrong-secret",
+    )
+    assert r_bad_secret.status_code == 403
+
+    # User-facing domain errors return 200 handled=error so Telegram won't retry-storm
+    with patch("apps.accounts.telegram_bot.TelegramBotNotifier.send_message", return_value=True):
+        r_bad_tok = client.post(
+            "/api/v1/telegram/webhook",
+            data=json.dumps(
+                {"message": {"from": {"id": 424242}, "chat": {"id": 424242}, "text": "/start invalid_tok"}}
+            ),
+            content_type="application/json",
+            HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="wh-secret-999",
+        )
+        assert r_bad_tok.status_code == 200
+        assert r_bad_tok.json()["handled"] == "error"
+        assert r_bad_tok.json()["code"] == "INVALID_TELEGRAM_LINK"
+
+    # Admin integration endpoints: member forbidden, admin allowed
+    make_user("int_member@example.com", password="StrongPassword123!", role="member")
+    make_user("int_admin@example.com", password="StrongPassword123!", role="admin")
+
+    tok_member = client.post(
+        "/api/v1/auth/login",
+        data=json.dumps({"email": "int_member@example.com", "password": "StrongPassword123!"}),
+        content_type="application/json",
+    ).json()["access_token"]
+    assert (
+        client.get("/api/v1/admin/integrations/status", HTTP_AUTHORIZATION=f"Bearer {tok_member}").status_code
+        == 403
+    )
+
+    tok_admin = client.post(
+        "/api/v1/auth/login",
+        data=json.dumps({"email": "int_admin@example.com", "password": "StrongPassword123!"}),
+        content_type="application/json",
+    ).json()["access_token"]
+    st = client.get("/api/v1/admin/integrations/status", HTTP_AUTHORIZATION=f"Bearer {tok_admin}")
+    assert st.status_code == 200
+    body = st.json()
+    assert body["email_backend"] == "resend"
+    assert body["email_configured"] is True
+    assert body["telegram_bot_configured"] is True
+    assert body["admin_telegram_chat_id_set"] is True
+    assert "TEST_TOKEN" not in json.dumps(body)
+    assert "re_test_999" not in json.dumps(body)
+
+    # Mock setWebhook call
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = json.dumps({"ok": True, "result": True, "description": "Webhook was set"}).encode("utf-8")
+    mock_resp.__enter__.return_value = mock_resp
+    mock_resp.__exit__.return_value = False
+    with patch("urllib.request.urlopen", return_value=mock_resp) as mock_open:
+        rw = client.post("/api/v1/admin/telegram/setup-webhook", HTTP_AUTHORIZATION=f"Bearer {tok_admin}")
+        assert rw.status_code == 200
+        assert rw.json()["ok"] is True
+        mock_open.assert_called_once()
+        req = mock_open.call_args.args[0]
+        assert req.full_url == "https://api.telegram.org/bot12345:TEST_TOKEN/setWebhook"
+        sent = json.loads(req.data.decode("utf-8"))
+        assert sent["secret_token"] == "wh-secret-999"
+        assert sent["url"].endswith("/api/v1/telegram/webhook")
+
+    # Test alert & test email endpoints
+    with patch("apps.common.adapters.TelegramBotAlertAdapter.notify") as mock_alert:
+        ra = client.post("/api/v1/admin/telegram/test-alert", HTTP_AUTHORIZATION=f"Bearer {tok_admin}")
+        assert ra.status_code == 200
+        assert ra.json()["sent"] is True
+        mock_alert.assert_called_once()
+
+    with patch("apps.common.adapters.ResendEmailAdapter.send") as mock_email:
+        re_ = client.post("/api/v1/admin/email/test", HTTP_AUTHORIZATION=f"Bearer {tok_admin}")
+        assert re_.status_code == 200
+        assert re_.json()["sent"] is True
+        mock_email.assert_called_once()

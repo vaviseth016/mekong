@@ -281,6 +281,18 @@ export interface AdminAuditLogItem {
   created_at: string;
 }
 
+export interface AdminIntegrationsStatus {
+  email_backend: string;
+  email_configured: boolean;
+  default_from_email: string;
+  telegram_bot_username: string;
+  telegram_bot_configured: boolean;
+  telegram_webhook_secret_set: boolean;
+  admin_alert_backend: string;
+  admin_telegram_chat_id_set: boolean;
+  expected_webhook_url: string;
+}
+
 export interface PasskeyItem {
   id: string;
   device_name: string;

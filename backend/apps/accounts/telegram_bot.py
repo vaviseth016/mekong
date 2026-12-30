@@ -96,6 +96,65 @@ class TelegramBotService:
             raise ForbiddenError("Invalid Telegram webhook secret.", code="INVALID_WEBHOOK_SECRET")
 
     @classmethod
+    def register_webhook(cls, webhook_url: str) -> dict:
+        """Register this backend's webhook URL with Telegram Bot API."""
+        token = getattr(settings, "TELEGRAM_BOT_TOKEN", "")
+        if not token:
+            raise ValidationDomainError(
+                "TELEGRAM_BOT_TOKEN is not configured.",
+                code="TELEGRAM_DISABLED",
+            )
+        payload: dict = {
+            "url": webhook_url,
+            "allowed_updates": ["message"],
+            "drop_pending_updates": False,
+        }
+        secret = getattr(settings, "TELEGRAM_WEBHOOK_SECRET", "")
+        if secret:
+            payload["secret_token"] = secret
+        url = f"https://api.telegram.org/bot{token}/setWebhook"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                result = json.loads(resp.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+            raise ValidationDomainError(
+                f"Failed to register Telegram webhook: {type(exc).__name__}",
+                code="TELEGRAM_WEBHOOK_FAILED",
+            ) from exc
+        if not isinstance(result, dict) or not result.get("ok"):
+            desc = result.get("description", "Unknown Telegram API error.") if isinstance(result, dict) else "Invalid response"
+            raise ValidationDomainError(str(desc), code="TELEGRAM_WEBHOOK_FAILED")
+        return result
+
+    @classmethod
+    def get_integration_status(cls, backend_base_url: str) -> dict:
+        """Return non-secret readiness status for Email, Telegram Bot, and Admin Alerts."""
+        email_backend = str(getattr(settings, "EMAIL_ADAPTER_BACKEND", "console")).lower()
+        if email_backend == "resend":
+            email_configured = bool(getattr(settings, "RESEND_API_KEY", ""))
+        elif email_backend in {"smtp", "transactional"}:
+            email_configured = bool(getattr(settings, "EMAIL_HOST", ""))
+        else:
+            email_configured = False
+        return {
+            "email_backend": email_backend,
+            "email_configured": email_configured,
+            "default_from_email": getattr(settings, "DEFAULT_FROM_EMAIL", ""),
+            "telegram_bot_username": getattr(settings, "TELEGRAM_BOT_USERNAME", "").lstrip("@"),
+            "telegram_bot_configured": bool(getattr(settings, "TELEGRAM_BOT_TOKEN", "")),
+            "telegram_webhook_secret_set": bool(getattr(settings, "TELEGRAM_WEBHOOK_SECRET", "")),
+            "admin_alert_backend": str(getattr(settings, "ADMIN_ALERT_BACKEND", "console")).lower(),
+            "admin_telegram_chat_id_set": bool(getattr(settings, "ADMIN_TELEGRAM_CHAT_ID", "")),
+            "expected_webhook_url": f"{backend_base_url.rstrip('/')}/api/v1/telegram/webhook",
+        }
+
+    @classmethod
     def handle_webhook(cls, update: dict, *, secret_header: str | None = None, ip_hash: str = "") -> dict:
         cls._verify_webhook_secret(secret_header)
         message = update.get("message") or {}
@@ -109,8 +168,10 @@ class TelegramBotService:
         if not from_id:
             return {"ok": True, "handled": "ignored"}
 
-        # 1) /start <token> deep-link binding
         text = str(message.get("text") or "").strip()
+        cmd = text.split(" ", 1)[0].split("@", 1)[0].lower() if text.startswith("/") else ""
+
+        # 1) /start <token> deep-link binding
         if text.startswith("/start "):
             raw_token = text.split(" ", 1)[1].strip()
             return cls._bind_start_token(
@@ -121,7 +182,28 @@ class TelegramBotService:
                 ip_hash=ip_hash,
             )
 
-        # 2) Shared phone contact verification ($0 alternative to SMS OTP)
+        # 2) Plain /start welcome message
+        if cmd == "/start":
+            profile_url = f"{settings.FRONTEND_BASE_URL}/me/profile"
+            TelegramBotNotifier.send_message(
+                chat_id,
+                (
+                    "សួស្តី! ស្វាគមន៍មកកាន់ Mekong (មេគង្គ) Bot។\n"
+                    f"• ដើម្បីភ្ជាប់គណនី និងផ្ទៀងផ្ទាត់លេខទូរស័ព្ទ ($0) សូមចូលទៅ {profile_url} ហើយចុច «ភ្ជាប់ Telegram Bot»។\n"
+                    "• ផ្ញើ /myid ដើម្បីមើល Telegram Chat ID របស់អ្នកសម្រាប់ Admin Alerts។"
+                ),
+            )
+            return {"ok": True, "handled": "welcome"}
+
+        # 3) /myid or /id helper for finding ADMIN_TELEGRAM_CHAT_ID
+        if cmd in ("/myid", "/id"):
+            TelegramBotNotifier.send_message(
+                chat_id,
+                f"Telegram Chat ID របស់អ្នកគឺ៖ {chat_id}",
+            )
+            return {"ok": True, "handled": "myid", "chat_id": chat_id}
+
+        # 4) Shared phone contact verification ($0 alternative to SMS OTP)
         contact = message.get("contact")
         if isinstance(contact, dict):
             return cls._verify_shared_contact(

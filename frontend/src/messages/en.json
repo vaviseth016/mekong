@@ -325,7 +325,19 @@
     "addBlockBtn": "Add",
     "removeBlockBtn": "Remove",
     "slipPreview": "Payment slip",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "integrationsTitle": "Email & Telegram Bot Integrations",
+    "emailService": "Email delivery",
+    "telegramBot": "Telegram Bot (Verify + Login)",
+    "adminAlerts": "Admin alerts",
+    "statusReady": "Ready",
+    "statusNotConfigured": "Not configured",
+    "setupWebhookBtn": "Register Telegram Webhook",
+    "testAlertBtn": "Send Test Alert",
+    "testEmailBtn": "Send Test Email",
+    "webhookRegisteredMsg": "Telegram webhook registered successfully!",
+    "testAlertSentMsg": "Test alert dispatched! Check your Telegram.",
+    "testEmailSentMsg": "Test email sent to your admin inbox!"
   },
   "passkey": {
     "divider": "OR",

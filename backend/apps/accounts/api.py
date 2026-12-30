@@ -8,13 +8,16 @@ from django.conf import settings
 from django.http import JsonResponse
 from ninja import Router, Schema
 
+from apps.common.adapters import get_admin_alert_adapter, get_email_adapter
+from apps.common.exceptions import MekongError, ValidationDomainError
 from apps.common.security import get_trusted_client_ip, hash_ip
+from apps.moderation.services import AuditLogService
 
-from .auth import AuthBearer
+from .auth import AuthBearer, require_admin
 from .models import User
 from .passkeys import PasskeyService
 from .services import AuthService
-from .telegram_bot import TelegramBotService
+from .telegram_bot import TelegramBotNotifier, TelegramBotService
 
 router = Router()
 
@@ -272,7 +275,90 @@ def telegram_webhook(request):
         update = json.loads(request.body.decode("utf-8")) if request.body else {}
     except (ValueError, UnicodeDecodeError):
         update = {}
-    return TelegramBotService.handle_webhook(update, secret_header=secret_header, ip_hash=ip_hash)
+    try:
+        return TelegramBotService.handle_webhook(update, secret_header=secret_header, ip_hash=ip_hash)
+    except MekongError as exc:
+        if exc.code == "INVALID_WEBHOOK_SECRET":
+            raise
+        if exc.code != "INVALID_TELEGRAM_LINK":
+            msg = update.get("message") if isinstance(update, dict) else None
+            if isinstance(msg, dict):
+                chat = msg.get("chat") or {}
+                from_user = msg.get("from") or {}
+                chat_id = chat.get("id") or from_user.get("id")
+                if chat_id:
+                    TelegramBotNotifier.send_message(
+                        chat_id,
+                        f"មិនអាចដំណើរការបានទេ៖ {exc.message}",
+                    )
+        return {"ok": True, "handled": "error", "code": exc.code}
+
+
+@router.get("/admin/integrations/status", auth=AuthBearer())
+def admin_integrations_status(request):
+    require_admin(request.auth)
+    scheme = "https" if not settings.DEBUG else request.scheme
+    base_url = f"{scheme}://{request.get_host()}"
+    return TelegramBotService.get_integration_status(base_url)
+
+
+@router.post("/admin/telegram/setup-webhook", auth=AuthBearer())
+def admin_setup_telegram_webhook(request):
+    require_admin(request.auth)
+    scheme = "https" if not settings.DEBUG else request.scheme
+    webhook_url = f"{scheme}://{request.get_host()}/api/v1/telegram/webhook"
+    result = TelegramBotService.register_webhook(webhook_url)
+    AuditLogService.record(
+        actor=request.auth,
+        action="admin.telegram_webhook_registered",
+        target_type="integration",
+        target_id="telegram_bot",
+        metadata={"webhook_url": webhook_url},
+        ip_hash=hash_ip(get_trusted_client_ip(request)),
+    )
+    return {"ok": True, "webhook_url": webhook_url, "telegram": result}
+
+
+@router.post("/admin/telegram/test-alert", auth=AuthBearer())
+def admin_test_telegram_alert(request):
+    require_admin(request.auth)
+    actor_label = request.auth.email or request.auth.display_name
+    get_admin_alert_adapter().notify(
+        "Test Alert from Mekong Admin",
+        f"Triggered by {actor_label}",
+    )
+    AuditLogService.record(
+        actor=request.auth,
+        action="admin.telegram_test_alert",
+        target_type="integration",
+        target_id="admin_alert",
+        ip_hash=hash_ip(get_trusted_client_ip(request)),
+    )
+    return {"sent": True, "backend": settings.ADMIN_ALERT_BACKEND}
+
+
+@router.post("/admin/email/test", auth=AuthBearer())
+def admin_test_email(request):
+    require_admin(request.auth)
+    if not request.auth.email:
+        raise ValidationDomainError(
+            "Admin account does not have an email address.",
+            code="EMAIL_REQUIRED",
+        )
+    get_email_adapter().send(
+        request.auth.email,
+        "Mekong (មេគង្គ) Test Email",
+        "Email delivery is configured and working.",
+    )
+    AuditLogService.record(
+        actor=request.auth,
+        action="admin.email_test_sent",
+        target_type="integration",
+        target_id="email",
+        metadata={"backend": settings.EMAIL_ADAPTER_BACKEND},
+        ip_hash=hash_ip(get_trusted_client_ip(request)),
+    )
+    return {"sent": True, "to": request.auth.email, "backend": settings.EMAIL_ADAPTER_BACKEND}
 
 
 class PasskeyRegisterVerifyIn(Schema):

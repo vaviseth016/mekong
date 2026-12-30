@@ -124,3 +124,8 @@ def get_optional_user(request) -> User | None:
 def require_moderator(user: User) -> None:
     if user.role not in (User.Role.MODERATOR, User.Role.ADMIN) and not user.is_superuser:
         raise ForbiddenError("Moderator privileges required.", code="MODERATOR_REQUIRED")
+
+
+def require_admin(user: User) -> None:
+    if user.role != User.Role.ADMIN and not user.is_superuser:
+        raise ForbiddenError("Admin privileges required.", code="ADMIN_REQUIRED")

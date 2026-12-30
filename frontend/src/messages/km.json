@@ -325,7 +325,19 @@
     "addBlockBtn": "បន្ថែម",
     "removeBlockBtn": "ដកចេញ",
     "slipPreview": "រូបបង្កាន់ដៃ",
-    "refresh": "ផ្ទុកឡើងវិញ"
+    "refresh": "ផ្ទុកឡើងវិញ",
+    "integrationsTitle": "ការតភ្ជាប់ Email & Telegram Bot",
+    "emailService": "សេវាផ្ញើ Email",
+    "telegramBot": "Telegram Bot (ផ្ទៀងផ្ទាត់ + Login)",
+    "adminAlerts": "Admin Alerts (ជូនដំណឹងបន្ទាន់)",
+    "statusReady": "រួចរាល់",
+    "statusNotConfigured": "មិនទាន់កំណត់",
+    "setupWebhookBtn": "ចុះឈ្មោះ Telegram Webhook",
+    "testAlertBtn": "ផ្ញើ Test Alert",
+    "testEmailBtn": "ផ្ញើ Test Email",
+    "webhookRegisteredMsg": "បានចុះឈ្មោះ Telegram Webhook ដោយជោគជ័យ!",
+    "testAlertSentMsg": "បានផ្ញើ Test Alert រួចរាល់! សូមពិនិត្យ Telegram របស់អ្នក។",
+    "testEmailSentMsg": "បានផ្ញើ Test Email ទៅគណនី admin របស់អ្នករួចរាល់!"
   },
   "passkey": {
     "divider": "ឬ",
