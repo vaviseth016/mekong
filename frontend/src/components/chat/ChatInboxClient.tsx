@@ -864,7 +864,7 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
                           {renderInboxPreview(conv.last_message_preview, t)}
                         </div>
                         {conv.unread_count > 0 && (
-                          <span className="inline-flex min-w-[20px] h-5 shrink-0 items-center justify-center rounded-full bg-cta px-1.5 text-[11px] font-bold text-cta-foreground tabular-nums">
+                          <span className="inline-flex min-w-[20px] h-5 shrink-0 items-center justify-center rounded-full bg-destructive px-1.5 text-[11px] font-bold text-destructive-foreground tabular-nums">
                             {conv.unread_count > 99 ? "99+" : conv.unread_count}
                           </span>
                         )}
@@ -1057,9 +1057,9 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
                         href={`/u/${encodeURIComponent(
                           activeConv.counterparty.username || activeConv.counterparty.id
                         )}#reviews`}
-                        className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-chip border border-amber-500/40 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-800 hover:opacity-85 transition-opacity dark:border-amber-400/40 dark:bg-amber-950/60 dark:text-amber-300"
+                        className="inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-chip border gold-badge-surface px-2.5 py-0.5 text-xs font-bold hover:opacity-85 transition-opacity"
                       >
-                        <Star className="h-3 w-3 fill-amber-400 text-amber-500" strokeWidth={2} aria-hidden="true" />
+                        <Star className="h-3 w-3 star-filled" strokeWidth={2} aria-hidden="true" />
                         <span>{t.trust.rateSeller}</span>
                       </Link>
                     )}

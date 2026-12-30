@@ -34,7 +34,7 @@ export function TopHeader({
           aria-label={t.brand}
         >
           <MekongLogo size={36} label={t.brand} />
-          <span className="text-base sm:text-lg font-extrabold tracking-tight">
+          <span className="text-base sm:text-lg font-extrabold tracking-tight header-brand-text">
             {t.brand}
           </span>
         </Link>

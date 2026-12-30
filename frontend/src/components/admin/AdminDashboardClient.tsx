@@ -905,7 +905,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                           <Badge variant="warning">{t.admin.unverifiedLabel}</Badge>
                         )}
                         {u.is_official_shop && (
-                          <span className="inline-flex items-center gap-1 rounded-chip border border-amber-500/40 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:border-amber-400/40 dark:bg-amber-950/60 dark:text-amber-300">
+                          <span className="inline-flex items-center gap-1 rounded-chip border gold-badge-surface px-2 py-0.5 text-[11px] font-bold">
                             <Crown className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
                             <span>{t.trust.officialShopBadge}</span>
                           </span>
@@ -935,7 +935,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                         }
                       >
                         <Crown
-                          className="h-4 w-4 text-amber-600 dark:text-amber-400"
+                          className="h-4 w-4 gold-icon-accent"
                           strokeWidth={1.75}
                           aria-hidden="true"
                         />

@@ -211,7 +211,7 @@ export default async function PublicSellerPage({
             >
               <div className="inline-flex items-center justify-center gap-1 text-lg font-extrabold text-foreground tabular-nums">
                 <Star
-                  className="h-4 w-4 fill-amber-400 text-amber-500"
+                  className="h-4 w-4 star-filled"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />

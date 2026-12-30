@@ -82,7 +82,7 @@ export function ChatUnreadBadge({ enabled }: { enabled: boolean }) {
       {unreadCount > 0 && (
         <span
           data-testid="chat-unread-badge"
-          className="absolute right-0.5 top-0.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-cta px-1 text-[10px] font-bold leading-none text-cta-foreground tabular-nums shadow-sm"
+          className="absolute right-0.5 top-0.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none text-destructive-foreground tabular-nums shadow-sm"
         >
           {unreadCount > 99 ? "99+" : unreadCount}
         </span>

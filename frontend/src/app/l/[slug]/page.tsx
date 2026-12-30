@@ -314,7 +314,7 @@ export default async function ListingDetailPage({
                       detail.seller.avg_rating !== undefined && (
                         <span className="inline-flex items-center gap-1 font-semibold text-foreground">
                           <Star
-                            className="h-3.5 w-3.5 fill-amber-400 text-amber-500"
+                            className="h-3.5 w-3.5 star-filled"
                             strokeWidth={1.75}
                             aria-hidden="true"
                           />

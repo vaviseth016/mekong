@@ -49,7 +49,7 @@ function StarDisplay({ rating, size = "sm" }: { rating: number; size?: "sm" | "m
           className={cn(
             iconClass,
             n <= Math.round(rating)
-              ? "fill-amber-400 text-amber-500"
+              ? "star-filled"
               : "text-muted-foreground/40"
           )}
           strokeWidth={1.75}
@@ -226,7 +226,7 @@ export function SellerReviewsSection({
                     className={cn(
                       "h-6 w-6",
                       n <= rating
-                        ? "fill-amber-400 text-amber-500"
+                        ? "star-filled"
                         : "text-muted-foreground/40"
                     )}
                     strokeWidth={1.75}

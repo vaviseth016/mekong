@@ -230,8 +230,8 @@ export default async function SearchPage({
               })}
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-chip border px-3.5 py-1.5 text-xs font-bold transition-colors ${
                 sp.on_sale === "true"
-                  ? "border-destructive bg-destructive text-destructive-foreground"
-                  : "border-destructive/40 bg-destructive-soft text-destructive-soft-fg hover:opacity-85"
+                  ? "border-transparent sale-badge-surface"
+                  : "sale-chip-surface hover:opacity-85"
               }`}
             >
               <Percent className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />

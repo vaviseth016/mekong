@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 type AvatarSize = "xs" | "sm" | "md";
@@ -53,9 +54,14 @@ export function ChatAvatar({
   size = "sm",
   className,
 }: ChatAvatarProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const spec = SIZE_CLASSES[size];
+  const validSrc =
+    avatarUrl && avatarUrl.trim() && avatarUrl.trim() !== failedSrc
+      ? avatarUrl.trim()
+      : null;
 
-  if (avatarUrl) {
+  if (validSrc) {
     return (
       <span
         className={cn(
@@ -65,11 +71,12 @@ export function ChatAvatar({
         )}
       >
         <Image
-          src={avatarUrl}
+          src={validSrc}
           alt={name || "User"}
           fill
           sizes={spec.imgSizes}
           className="object-cover"
+          onError={() => setFailedSrc(validSrc)}
         />
       </span>
     );
