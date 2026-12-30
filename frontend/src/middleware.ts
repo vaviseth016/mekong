@@ -63,10 +63,18 @@ export async function middleware(req: NextRequest) {
     return adminNotFoundResponse(false);
   }
 
+  const isPrefetch =
+    req.headers.get("next-router-prefetch") === "1" ||
+    req.headers.get("purpose") === "prefetch";
+
   const needsRefresh =
-    Boolean(refresh) && (!access || isJwtExpiredOrExpiring(access));
+    !isPrefetch &&
+    Boolean(refresh) &&
+    (!access || isJwtExpiredOrExpiring(access));
 
   if (needsRefresh && refresh) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
     try {
       const refreshRes = await fetch(`${INTERNAL_API_ORIGIN}/api/v1/auth/refresh`, {
         method: "POST",
@@ -76,6 +84,7 @@ export async function middleware(req: NextRequest) {
         },
         body: JSON.stringify({ refresh_token: refresh }),
         cache: "no-store",
+        signal: controller.signal,
       });
 
       if (refreshRes.ok) {
@@ -132,7 +141,9 @@ export async function middleware(req: NextRequest) {
         return res;
       }
     } catch {
-      // Transient backend outage must not crash SSR navigation
+      // Timeout (e.g. Render Free cold start) or transient outage must not 504 SSR navigation
+    } finally {
+      clearTimeout(timer);
     }
   }
 

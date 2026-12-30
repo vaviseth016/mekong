@@ -36,6 +36,8 @@ async function ssrFetch<T>(
     if (token) headers.set("Authorization", `Bearer ${token}`);
   }
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6500);
   try {
     const res = await fetch(`${API_V1_BASE}/${path.replace(/^\/+/, "")}`, {
       headers,
@@ -44,11 +46,14 @@ async function ssrFetch<T>(
           ? { revalidate: options.revalidate }
           : undefined,
       cache: typeof options.revalidate === "number" ? "force-cache" : "no-store",
+      signal: controller.signal,
     });
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
