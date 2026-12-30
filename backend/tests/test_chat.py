@@ -203,3 +203,117 @@ def test_chat_deleted_counterparty_safe(make_user, ref_data):
     )
     assert res.status_code == 403
     assert res.json()["error"]["code"] == "COUNTERPARTY_INACTIVE"
+
+
+@pytest.mark.django_db
+def test_chat_voice_message_validation_upload_and_anti_idor(make_user, ref_data):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    seller = make_user("voice_seller@example.com", phone="+85512000301")
+    seller.username = "voiceshop"
+    seller.save(update_fields=["username"])
+    buyer = make_user("voice_buyer@example.com", phone="+85512000302")
+    stranger = make_user("voice_stranger@example.com", phone="+85512000303")
+
+    listing = ListingLifecycleService.create_listing(
+        seller=seller,
+        category_id=ref_data["cars"].id,
+        location_id=ref_data["pp"].id,
+        title="Honda CR-V 2018",
+        description="Good condition SUV",
+        price_amount="18500",
+        currency="USD",
+        publish=True,
+    )
+
+    client = Client()
+    seller_hdr = _login_headers(seller)
+    buyer_hdr = _login_headers(buyer)
+    stranger_hdr = _login_headers(stranger)
+
+    conv_res = client.post(
+        "/api/v1/chat/conversations",
+        data=json.dumps({"listing_id": str(listing.id)}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert conv_res.status_code == 201
+    conv = conv_res.json()
+    conv_id = conv["id"]
+    assert conv["counterparty"]["username"] == "voiceshop"
+
+    valid_webm = b"\x1a\x45\xdf\xa3" + b"\x00" * 512
+    valid_m4a = b"\x00\x00\x00\x18ftypM4A " + b"\x00" * 512
+
+    # Reject invalid magic bytes
+    bad_magic = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/audio?duration_sec=5",
+        data={"file": SimpleUploadedFile("clip.webm", b"not-audio-bytes" * 40, content_type="audio/webm")},
+        **buyer_hdr,
+    )
+    assert bad_magic.status_code == 400
+    assert bad_magic.json()["error"]["code"] == "INVALID_AUDIO"
+
+    # Reject oversized (>512KB)
+    too_big = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/audio?duration_sec=10",
+        data={"file": SimpleUploadedFile("big.webm", b"\x1a\x45\xdf\xa3" + b"\x00" * (512 * 1024 + 10), content_type="audio/webm")},
+        **buyer_hdr,
+    )
+    assert too_big.status_code == 400
+    assert too_big.json()["error"]["code"] == "AUDIO_TOO_LARGE"
+
+    # Reject duration > 35s
+    too_long = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/audio?duration_sec=45",
+        data={"file": SimpleUploadedFile("long.webm", valid_webm, content_type="audio/webm")},
+        **buyer_hdr,
+    )
+    assert too_long.status_code == 400
+    assert too_long.json()["error"]["code"] == "AUDIO_TOO_LONG"
+
+    # Anti-IDOR: stranger gets 404
+    stranger_res = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/audio?duration_sec=5",
+        data={"file": SimpleUploadedFile("clip.webm", valid_webm, content_type="audio/webm")},
+        **stranger_hdr,
+    )
+    assert stranger_res.status_code == 404
+
+    # Blocked conversation rejects voice upload
+    client.post(f"/api/v1/chat/conversations/{conv_id}/block", **seller_hdr)
+    blocked_res = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/audio?duration_sec=5",
+        data={"file": SimpleUploadedFile("clip.webm", valid_webm, content_type="audio/webm")},
+        **buyer_hdr,
+    )
+    assert blocked_res.status_code == 403
+    assert blocked_res.json()["error"]["code"] == "CONVERSATION_BLOCKED"
+    client.post(f"/api/v1/chat/conversations/{conv_id}/unblock", **seller_hdr)
+
+    # Valid WebM upload succeeds
+    ok_webm = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/audio?duration_sec=8",
+        data={"file": SimpleUploadedFile("clip.webm", valid_webm, content_type="audio/webm")},
+        **buyer_hdr,
+    )
+    assert ok_webm.status_code == 201
+    msg = ok_webm.json()
+    assert msg["message_type"] == "audio"
+    assert msg["media_mime"] == "audio/webm"
+    assert msg["media_duration_sec"] == 8
+    assert msg["media_url"]
+
+    inbox = client.get("/api/v1/chat/conversations", **seller_hdr).json()["items"][0]
+    assert inbox["last_message_preview"] == "__voice__:8"
+    assert inbox["unread_count"] == 1
+
+    # Valid iOS MP4/M4A upload succeeds
+    ok_m4a = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/audio?duration_sec=6",
+        data={"file": SimpleUploadedFile("clip.m4a", valid_m4a, content_type="audio/mp4")},
+        **seller_hdr,
+    )
+    assert ok_m4a.status_code == 201
+    assert ok_m4a.json()["media_mime"] == "audio/mp4"
+    assert ok_m4a.json()["media_duration_sec"] == 6

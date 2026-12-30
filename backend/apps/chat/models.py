@@ -87,6 +87,7 @@ class ChatMessage(UUIDv7TimestampedModel):
 
     class MessageType(models.TextChoices):
         TEXT = "text", "Text"
+        AUDIO = "audio", "Audio"
         SYSTEM = "system", "System"
 
     conversation = models.ForeignKey(
@@ -104,7 +105,10 @@ class ChatMessage(UUIDv7TimestampedModel):
         choices=MessageType.choices,
         default=MessageType.TEXT,
     )
-    body = models.TextField(max_length=2000)
+    body = models.TextField(max_length=2000, blank=True, default="")
+    media_key = models.CharField(max_length=255, blank=True, default="")
+    media_mime = models.CharField(max_length=64, blank=True, default="")
+    media_duration_sec = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         db_table = "chat_messages"

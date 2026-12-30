@@ -478,6 +478,33 @@
       "ចុះតម្លៃបានប៉ុន្មាន?",
       "អាចណាត់មើលផ្ទាល់នៅទីណា?"
     ],
+    "buyerQuickReplies": [
+      "ទំនិញនេះនៅមានទេ?",
+      "ចុះតម្លៃបានប៉ុន្មាន?",
+      "អាចណាត់មើលផ្ទាល់នៅទីណា?"
+    ],
+    "sellerQuickReplies": [
+      "នៅមានបង!",
+      "អាចចុះបានតិចតួចបង",
+      "អាចណាត់មើលផ្ទាល់បានបង",
+      "លក់រួចហើយ អរគុណបង!"
+    ],
+    "noMessagesYet": "មិនទាន់មានសារនៅឡើយ",
+    "roleBuyer": "អ្នកទិញ",
+    "roleSeller": "អ្នកលក់",
+    "listingUnavailable": "មិនសកម្ម / លក់រួច",
+    "muteSound": "បិទសំឡេងដំណឹង",
+    "unmuteSound": "បើកសំឡេងដំណឹង",
+    "recordVoice": "ថតសារជាសំឡេង",
+    "recording": "កំពុងថតសំឡេង...",
+    "cancelRecording": "បោះបង់",
+    "sendVoice": "ផ្ញើសំឡេង",
+    "voiceMessagePreview": "សារជាសំឡេង",
+    "voicePlay": "ចាក់សំឡេង",
+    "voicePause": "ផ្អាកសំឡេង",
+    "voiceUnsupported": "Browser នេះមិនគាំទ្រការថតសំឡេងទេ។ សូមសាកល្បងក្នុង Chrome ឬ Safari។",
+    "micPermissionDenied": "សូមអនុញ្ញាតសិទ្ធិប្រើមីក្រូហ្វូន (Microphone) ដើម្បីថតសារជាសំឡេង។",
+    "voiceTooShort": "សំឡេងខ្លីពេក។ សូមចុចថតយ៉ាងតិច 1 វិនាទី។",
     "blockUser": "បិទ (Block)",
     "unblockUser": "បើកវិញ (Unblock)",
     "blockedNotice": "ការជជែកនេះត្រូវបានបិទ។ អ្នកមិនអាចផ្ញើសារថ្មីបានទេ។",

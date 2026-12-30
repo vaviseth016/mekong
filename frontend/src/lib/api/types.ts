@@ -373,6 +373,7 @@ export interface PasskeyOptionsResponse {
 
 export interface ChatParticipant {
   id: string;
+  username?: string | null;
   display_name: string;
   avatar_url: string;
   is_verified_contact: boolean;
@@ -407,8 +408,11 @@ export interface ChatMessageItem {
   conversation_id: string;
   sender_id: string;
   sender_name: string;
-  message_type: "text" | "system";
+  message_type: "text" | "audio" | "system";
   body: string;
+  media_url?: string | null;
+  media_mime?: string | null;
+  media_duration_sec?: number | null;
   created_at: string;
 }
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
@@ -21,11 +22,43 @@ from apps.common.security import SlidingWindowRateLimiter
 from apps.common.text import normalize_khmer_text
 from apps.listings.models import Listing
 from apps.media.services import MediaService
+from apps.media.storage import get_storage_adapter
 from apps.moderation.keyword_trie import scan_prohibited_keywords
 from apps.moderation.services import AuditLogService, ModerationService
 
 from .adapters import get_chat_realtime_adapter
 from .models import ChatMessage, Conversation
+
+MAX_VOICE_BYTES = 512 * 1024
+MIN_VOICE_BYTES = 256
+MAX_VOICE_DURATION_SEC = 30
+MAX_VOICE_DURATION_GRACE_SEC = 35
+
+
+def _validate_voice_audio(raw_bytes: bytes) -> tuple[str, str]:
+    """Sniff audio format strictly via magic bytes and enforce size cap."""
+    size = len(raw_bytes)
+    if size > MAX_VOICE_BYTES:
+        raise ValidationDomainError(
+            "Voice message exceeds maximum size of 512 KB.",
+            code="AUDIO_TOO_LARGE",
+        )
+    if size < MIN_VOICE_BYTES:
+        raise ValidationDomainError(
+            "Audio clip is empty or invalid.",
+            code="INVALID_AUDIO",
+        )
+    if raw_bytes.startswith(b"\x1a\x45\xdf\xa3"):
+        return "audio/webm", "webm"
+    if raw_bytes.startswith(b"OggS"):
+        return "audio/ogg", "ogg"
+    if len(raw_bytes) >= 12 and raw_bytes[4:8] == b"ftyp":
+        return "audio/mp4", "m4a"
+    if raw_bytes.startswith(b"ID3") or (raw_bytes[0] == 0xFF and (raw_bytes[1] & 0xE0) == 0xE0):
+        return "audio/mpeg", "mp3"
+    if len(raw_bytes) >= 12 and raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WAVE":
+        return "audio/wav", "wav"
+    raise ValidationDomainError("Unsupported audio format.", code="INVALID_AUDIO")
 
 
 def _format_price_snapshot(listing: Listing) -> str:
@@ -48,6 +81,7 @@ def _extract_cover_thumb(listing: Listing) -> str:
 
 
 def serialize_message(msg: ChatMessage) -> dict:
+    media_url = get_storage_adapter().get_public_url(msg.media_key) if msg.media_key else None
     return {
         "id": str(msg.id),
         "conversation_id": str(msg.conversation_id),
@@ -55,6 +89,9 @@ def serialize_message(msg: ChatMessage) -> dict:
         "sender_name": msg.sender.display_name,
         "message_type": msg.message_type,
         "body": msg.body,
+        "media_url": media_url,
+        "media_mime": msg.media_mime or None,
+        "media_duration_sec": msg.media_duration_sec or None,
         "created_at": msg.created_at.isoformat(),
     }
 
@@ -75,6 +112,7 @@ def serialize_conversation(conv: Conversation, viewer: User) -> dict:
         },
         "counterparty": {
             "id": str(counterparty.id),
+            "username": counterparty.username,
             "display_name": counterparty.display_name,
             "avatar_url": counterparty.avatar_url,
             "is_verified_contact": counterparty.is_verified_contact,
@@ -353,6 +391,134 @@ class ChatService:
                     "updated_at",
                 ]
             conv.save(update_fields=update_fields)
+
+        payload = serialize_message(msg)
+        get_chat_realtime_adapter().publish_message(str(conv.id), payload)
+        return msg
+
+    @classmethod
+    def send_voice_message(
+        cls,
+        *,
+        user: User,
+        conversation_id: UUID,
+        raw_bytes: bytes,
+        duration_sec: int = 0,
+        ip_hash: str = "",
+    ) -> ChatMessage:
+        allowed_audio, _ = SlidingWindowRateLimiter.allow(
+            f"chat_audio:{user.id}",
+            limit=10,
+            window_seconds=60,
+        )
+        allowed_msg, _ = SlidingWindowRateLimiter.allow(
+            f"chat_msg:{user.id}",
+            limit=cls.MSG_RATE_LIMIT,
+            window_seconds=cls.MSG_RATE_WINDOW,
+        )
+        if not allowed_audio or not allowed_msg:
+            raise RateLimitedError(
+                "You are sending messages too quickly. Please wait a moment.",
+                code="CHAT_RATE_LIMITED",
+            )
+
+        raw_duration = int(duration_sec or 0)
+        if raw_duration > MAX_VOICE_DURATION_GRACE_SEC:
+            raise ValidationDomainError(
+                "Voice message cannot exceed 30 seconds.",
+                code="AUDIO_TOO_LONG",
+            )
+        clamped_duration = max(1, min(raw_duration, MAX_VOICE_DURATION_SEC)) if raw_duration > 0 else 0
+
+        mime, ext = _validate_voice_audio(raw_bytes)
+
+        # Pre-check conversation ownership/status before uploading so unauthorized callers create zero orphans.
+        precheck_conv = cls.get_conversation_for_user(user=user, conversation_id=conversation_id)
+        if precheck_conv.status == Conversation.Status.BLOCKED:
+            raise ForbiddenError(
+                "This conversation is blocked.",
+                code="CONVERSATION_BLOCKED",
+            )
+        precheck_is_buyer = precheck_conv.buyer_id == user.id
+        precheck_counterparty = precheck_conv.seller if precheck_is_buyer else precheck_conv.buyer
+        if precheck_counterparty.status != User.Status.ACTIVE:
+            raise ForbiddenError(
+                "This user account is no longer active.",
+                code="COUNTERPARTY_INACTIVE",
+            )
+
+        storage = get_storage_adapter()
+        key = f"chat/audio/{uuid.uuid4().hex}.{ext}"
+        storage.put(key, raw_bytes, content_type=mime)
+
+        now = timezone.now()
+        preview = f"__voice__:{clamped_duration}" if clamped_duration else "__voice__"
+        try:
+            with transaction.atomic():
+                conv = (
+                    Conversation.objects.select_for_update()
+                    .select_related("buyer", "seller")
+                    .filter(id=conversation_id)
+                    .filter(Q(buyer=user) | Q(seller=user))
+                    .first()
+                )
+                if not conv:
+                    raise NotFoundError("Conversation not found.", code="CONVERSATION_NOT_FOUND")
+                if conv.status == Conversation.Status.BLOCKED:
+                    raise ForbiddenError(
+                        "This conversation is blocked.",
+                        code="CONVERSATION_BLOCKED",
+                    )
+                is_buyer = conv.buyer_id == user.id
+                counterparty = conv.seller if is_buyer else conv.buyer
+                if counterparty.status != User.Status.ACTIVE:
+                    raise ForbiddenError(
+                        "This user account is no longer active.",
+                        code="COUNTERPARTY_INACTIVE",
+                    )
+
+                msg = ChatMessage.objects.create(
+                    conversation=conv,
+                    sender=user,
+                    message_type=ChatMessage.MessageType.AUDIO,
+                    body="",
+                    media_key=key,
+                    media_mime=mime,
+                    media_duration_sec=clamped_duration,
+                )
+                conv.last_message_at = now
+                conv.last_message_preview = preview
+                if is_buyer:
+                    conv.buyer_unread_count = 0
+                    conv.buyer_last_read_at = now
+                    conv.seller_unread_count += 1
+                    update_fields = [
+                        "last_message_at",
+                        "last_message_preview",
+                        "buyer_unread_count",
+                        "buyer_last_read_at",
+                        "seller_unread_count",
+                        "updated_at",
+                    ]
+                else:
+                    conv.seller_unread_count = 0
+                    conv.seller_last_read_at = now
+                    conv.buyer_unread_count += 1
+                    update_fields = [
+                        "last_message_at",
+                        "last_message_preview",
+                        "seller_unread_count",
+                        "seller_last_read_at",
+                        "buyer_unread_count",
+                        "updated_at",
+                    ]
+                conv.save(update_fields=update_fields)
+        except Exception:
+            try:
+                storage.delete(key)
+            except Exception:
+                pass
+            raise
 
         payload = serialize_message(msg)
         get_chat_realtime_adapter().publish_message(str(conv.id), payload)

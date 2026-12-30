@@ -478,6 +478,33 @@
       "Is the price negotiable?",
       "Where can we meet to inspect?"
     ],
+    "buyerQuickReplies": [
+      "Is this still available?",
+      "Is the price negotiable?",
+      "Where can we meet to inspect?"
+    ],
+    "sellerQuickReplies": [
+      "Yes, still available!",
+      "Slightly negotiable.",
+      "We can meet in person to inspect.",
+      "Sorry, this item is sold."
+    ],
+    "noMessagesYet": "No messages yet",
+    "roleBuyer": "Buyer",
+    "roleSeller": "Seller",
+    "listingUnavailable": "Sold / Unavailable",
+    "muteSound": "Mute notification sound",
+    "unmuteSound": "Enable notification sound",
+    "recordVoice": "Record voice message",
+    "recording": "Recording...",
+    "cancelRecording": "Cancel",
+    "sendVoice": "Send voice",
+    "voiceMessagePreview": "Voice message",
+    "voicePlay": "Play voice message",
+    "voicePause": "Pause voice message",
+    "voiceUnsupported": "Voice recording is not supported in this browser. Try Chrome or Safari.",
+    "micPermissionDenied": "Please allow microphone permission to record voice messages.",
+    "voiceTooShort": "Voice clip too short. Please record at least 1 second.",
     "blockUser": "Block",
     "unblockUser": "Unblock",
     "blockedNotice": "This conversation is blocked. New messages cannot be sent.",

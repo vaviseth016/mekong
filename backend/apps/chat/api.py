@@ -5,7 +5,8 @@ from __future__ import annotations
 from uuid import UUID
 
 from django.http import JsonResponse
-from ninja import Router, Schema
+from ninja import File, Router, Schema
+from ninja.files import UploadedFile
 
 from apps.accounts.auth import AuthBearer
 from apps.common.security import get_trusted_client_ip, hash_ip
@@ -79,6 +80,25 @@ def send_message(request, conversation_id: UUID, payload: SendMessageIn):
         user=request.auth,
         conversation_id=conversation_id,
         body=payload.body,
+        ip_hash=ip_hash,
+    )
+    return JsonResponse(serialize_message(msg), status=201)
+
+
+@router.post("/conversations/{conversation_id}/audio", auth=AuthBearer())
+def send_voice_message(
+    request,
+    conversation_id: UUID,
+    file: UploadedFile = File(...),
+    duration_sec: int = 0,
+):
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    raw_bytes = file.read()
+    msg = ChatService.send_voice_message(
+        user=request.auth,
+        conversation_id=conversation_id,
+        raw_bytes=raw_bytes,
+        duration_sec=duration_sec,
         ip_hash=ip_hash,
     )
     return JsonResponse(serialize_message(msg), status=201)
