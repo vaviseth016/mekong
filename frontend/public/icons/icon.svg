@@ -1,5 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Mekong">
-  <rect width="512" height="512" rx="112" fill="#0F766E"/>
+  <defs>
+    <linearGradient id="mekongGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A7A68"/>
+      <stop offset="100%" stop-color="#065F46"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#mekongGrad)"/>
   <path d="M123 328V123l133 123 133-123v205" fill="none" stroke="#FFFFFF" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M102 384c52-38 104 38 154 0s102 38 154 0" fill="none" stroke="#99F6E4" stroke-width="28" stroke-linecap="round"/>
+  <path d="M102 384c52-38 104 38 154 0s102 38 154 0" fill="none" stroke="#FCD34D" stroke-width="28" stroke-linecap="round"/>
 </svg>

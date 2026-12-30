@@ -28,7 +28,7 @@ const activeTheme =
   envTheme === "retail-giant" ||
   envTheme === "lazada"
     ? envTheme
-    : "lazada";
+    : "river-teal";
 
 export const viewport: Viewport = {
   viewportFit: "cover",
@@ -44,7 +44,7 @@ export const viewport: Viewport = {
             { media: "(prefers-color-scheme: dark)", color: "#172554" },
           ]
         : [
-            { media: "(prefers-color-scheme: light)", color: "#0F766E" },
+            { media: "(prefers-color-scheme: light)", color: "#065F46" },
             { media: "(prefers-color-scheme: dark)", color: "#111827" },
           ],
 };
@@ -70,10 +70,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icons/icon.svg?v=3", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png?v=3", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png?v=3", sizes: "512x512", type: "image/png" },
     ],
-    apple: "/icons/icon-192.png",
+    apple: "/icons/icon-192.png?v=3",
   },
 };
 

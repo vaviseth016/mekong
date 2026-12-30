@@ -31,10 +31,16 @@
 
   --primitive-emerald-50: 236 253 245;  /* #ecfdf5 */
   --primitive-emerald-200: 167 243 208; /* #a7f3d0 */
+  --primitive-emerald-300: 110 231 183; /* #6ee7b7 */
   --primitive-emerald-400: 52 211 153;  /* #34d399 */
   --primitive-emerald-700: 4 120 87;    /* #047857 */
   --primitive-emerald-800: 6 95 70;     /* #065f46 */
+  --primitive-emerald-850: 4 78 58;     /* #044e3a */
   --primitive-emerald-900: 6 78 59;     /* #064e3b */
+
+  --primitive-gold-300: 252 211 77;     /* #fcd34d */
+  --primitive-canvas-light: 245 246 248;/* #f5f6f8 */
+  --primitive-ink-800: 31 41 55;        /* #1f2937 */
 
   --primitive-sky-300: 125 211 252;     /* #7dd3fc */
   --primitive-sky-400: 56 189 248;      /* #38bdf8 */
@@ -116,21 +122,21 @@
   --space-8: 2rem;      /* 32px */
   --space-12: 3rem;     /* 48px */
 
-  /* Layer 2: Semantic Channels — Preset 1: River Teal (Default Light-First) */
-  --ch-background: var(--primitive-slate-50);
-  --ch-foreground: var(--primitive-slate-900);
+  /* Layer 2: Semantic Channels — Preset 1: Mekong Signature (Official Default Light-First) */
+  --ch-background: var(--primitive-canvas-light);
+  --ch-foreground: var(--primitive-ink-800);
   --ch-card: var(--primitive-white);
-  --ch-card-foreground: var(--primitive-slate-900);
+  --ch-card-foreground: var(--primitive-ink-800);
   --ch-muted: var(--primitive-slate-100);
   --ch-muted-foreground: var(--primitive-slate-600);
   --ch-border: var(--primitive-slate-200);
   --ch-border-strong: var(--primitive-slate-450);
 
   --ch-header-bg: var(--primitive-white);
-  --ch-header-fg: var(--primitive-slate-900);
+  --ch-header-fg: var(--primitive-emerald-800);
 
-  --ch-primary: var(--primitive-teal-700);
-  --ch-primary-hover: var(--primitive-teal-800);
+  --ch-primary: var(--primitive-emerald-800);
+  --ch-primary-hover: var(--primitive-emerald-850);
   --ch-primary-foreground: var(--primitive-white);
   --ch-price: var(--primitive-red-600);
 
@@ -138,9 +144,9 @@
   --ch-cta-hover: var(--primitive-coral-700);
   --ch-cta-foreground: var(--primitive-white);
 
-  --ch-accent-gold: var(--primitive-teal-200);
-  --ch-chip-bg: var(--primitive-teal-50);
-  --ch-chip-fg: var(--primitive-teal-800);
+  --ch-accent-gold: var(--primitive-gold-300);
+  --ch-chip-bg: var(--primitive-emerald-50);
+  --ch-chip-fg: var(--primitive-emerald-800);
   --ch-promo-soft: var(--primitive-peach-soft);
   --ch-promo-soft-fg: var(--primitive-coral-700);
 
@@ -161,7 +167,7 @@
   --ch-destructive-soft: var(--primitive-red-50);
   --ch-destructive-soft-fg: var(--primitive-red-700);
 
-  --ch-ring: var(--primitive-teal-700);
+  --ch-ring: var(--primitive-emerald-800);
 
   /* Layer 3: Component Tokens */
   --card-bg: var(--color-card);
@@ -194,8 +200,8 @@
   --ch-header-bg: var(--primitive-navy-900);
   --ch-header-fg: var(--primitive-slate-50);
 
-  --ch-primary: var(--primitive-teal-300);
-  --ch-primary-hover: var(--primitive-teal-250);
+  --ch-primary: var(--primitive-emerald-400);
+  --ch-primary-hover: var(--primitive-emerald-300);
   --ch-primary-foreground: var(--primitive-teal-950);
   --ch-price: var(--primitive-red-400);
 
@@ -203,9 +209,9 @@
   --ch-cta-hover: var(--primitive-coral-300);
   --ch-cta-foreground: var(--primitive-slate-900);
 
-  --ch-accent-gold: var(--primitive-teal-800);
-  --ch-chip-bg: var(--primitive-teal-900);
-  --ch-chip-fg: var(--primitive-teal-100);
+  --ch-accent-gold: var(--primitive-gold-300);
+  --ch-chip-bg: var(--primitive-emerald-900);
+  --ch-chip-fg: var(--primitive-emerald-200);
   --ch-promo-soft: var(--primitive-orange-950);
   --ch-promo-soft-fg: var(--primitive-coral-300);
 
@@ -226,7 +232,7 @@
   --ch-destructive-soft: var(--primitive-red-950);
   --ch-destructive-soft-fg: var(--primitive-red-300);
 
-  --ch-ring: var(--primitive-teal-300);
+  --ch-ring: var(--primitive-emerald-400);
 }
 
 /* =====================================================================
@@ -419,9 +425,46 @@
   --color-ring: rgb(var(--ch-ring));
 }
 
-/* Theme hook defaults (preserve river-teal & retail-giant behavior 100%) */
-:root,
-.dark,
+/* Theme hook defaults — Mekong Signature (official default on :root/.dark) */
+:root {
+  --logo-bg-start: #0a7a68;
+  --logo-bg-end: #065f46;
+  --logo-fg: #ffffff;
+  --logo-wave: #fcd34d;
+  --cta-bg-image: linear-gradient(135deg, #cf4212 0%, #c8371d 100%);
+  --cta-bg-image-hover: linear-gradient(135deg, #b5360d 0%, #a82a14 100%);
+  --search-input-bg: #eff1f4;
+  --search-btn-bg: linear-gradient(135deg, #cf4212 0%, #c8371d 100%);
+  --search-btn-bg-hover: linear-gradient(135deg, #b5360d 0%, #a82a14 100%);
+  --search-btn-fg: #ffffff;
+  --sale-badge-bg: var(--color-destructive);
+  --sale-badge-fg: var(--color-destructive-foreground);
+  --sale-chip-bg: var(--color-destructive-soft);
+  --sale-chip-fg: var(--color-destructive-soft-fg);
+  --sale-chip-border: rgb(var(--ch-destructive) / 0.4);
+  --nav-active-color: var(--color-primary);
+}
+
+.dark {
+  --logo-bg-start: #0a7a68;
+  --logo-bg-end: #065f46;
+  --logo-fg: #ffffff;
+  --logo-wave: #fcd34d;
+  --cta-bg-image: linear-gradient(135deg, #fb7155 0%, #f97316 100%);
+  --cta-bg-image-hover: linear-gradient(135deg, #ff856b 0%, #fb923c 100%);
+  --search-input-bg: #1e293b;
+  --search-btn-bg: linear-gradient(135deg, #fb7155 0%, #f97316 100%);
+  --search-btn-bg-hover: linear-gradient(135deg, #ff856b 0%, #fb923c 100%);
+  --search-btn-fg: #0f172a;
+  --sale-badge-bg: var(--color-destructive);
+  --sale-badge-fg: var(--color-destructive-foreground);
+  --sale-chip-bg: var(--color-destructive-soft);
+  --sale-chip-fg: var(--color-destructive-soft-fg);
+  --sale-chip-border: rgb(var(--ch-destructive) / 0.4);
+  --nav-active-color: var(--color-primary);
+}
+
+/* Preserve retail-giant flat behavior when selected */
 [data-theme="retail-giant"],
 .dark[data-theme="retail-giant"] {
   --logo-bg-start: var(--color-primary);
