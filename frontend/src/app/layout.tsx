@@ -22,19 +22,31 @@ const inter = Inter({
   display: "swap",
 });
 
-const isRetailGiant = process.env.NEXT_PUBLIC_THEME === "retail-giant";
+const envTheme = process.env.NEXT_PUBLIC_THEME;
+const activeTheme =
+  envTheme === "river-teal" ||
+  envTheme === "retail-giant" ||
+  envTheme === "lazada"
+    ? envTheme
+    : "lazada";
 
 export const viewport: Viewport = {
   viewportFit: "cover",
-  themeColor: isRetailGiant
-    ? [
-        { media: "(prefers-color-scheme: light)", color: "#232F3E" },
-        { media: "(prefers-color-scheme: dark)", color: "#172554" },
-      ]
-    : [
-        { media: "(prefers-color-scheme: light)", color: "#0F766E" },
-        { media: "(prefers-color-scheme: dark)", color: "#111827" },
-      ],
+  themeColor:
+    activeTheme === "lazada"
+      ? [
+          { media: "(prefers-color-scheme: light)", color: "#0F146D" },
+          { media: "(prefers-color-scheme: dark)", color: "#131A33" },
+        ]
+      : activeTheme === "retail-giant"
+        ? [
+            { media: "(prefers-color-scheme: light)", color: "#232F3E" },
+            { media: "(prefers-color-scheme: dark)", color: "#172554" },
+          ]
+        : [
+            { media: "(prefers-color-scheme: light)", color: "#0F766E" },
+            { media: "(prefers-color-scheme: dark)", color: "#111827" },
+          ],
 };
 
 export const metadata: Metadata = {
@@ -79,15 +91,10 @@ export default async function RootLayout({
 
   const isDark = cookieStore.get("mekong_color_mode")?.value === "dark";
 
-  const theme =
-    process.env.NEXT_PUBLIC_THEME === "retail-giant"
-      ? "retail-giant"
-      : "river-teal";
-
   return (
     <html
       lang={lang}
-      data-theme={theme}
+      data-theme={activeTheme}
       className={`${notoSansKhmer.variable} ${inter.variable}${isDark ? " dark" : ""}`}
     >
       <body className="min-h-screen flex flex-col bg-background text-foreground antialiased">

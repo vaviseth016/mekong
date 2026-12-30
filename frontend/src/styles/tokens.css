@@ -80,6 +80,33 @@
   --primitive-gold-wave: 255 153 0;     /* #ff9900 */
   --primitive-peach-soft: 255 247 237;  /* #fff7ed */
 
+  /* Preset 3 (Lazada Signature) Primitives */
+  --primitive-lazada-indigo: 15 20 109;       /* #0f146d */
+  --primitive-lazada-indigo-deep: 10 13 77;   /* #0a0d4d */
+  --primitive-lazada-indigo-soft: 238 240 255;/* #eef0ff */
+  --primitive-lazada-indigo-300: 143 163 255; /* #8fa3ff */
+  --primitive-lazada-indigo-200: 176 190 255; /* #b0beff */
+  --primitive-lazada-indigo-100: 214 222 255; /* #d6deff */
+  --primitive-lazada-pink: 255 47 184;        /* #ff2fb8 */
+  --primitive-lazada-orange: 200 59 7;        /* #c83b07 (WCAG AA harmonized from #f85606) */
+  --primitive-lazada-orange-hover: 163 47 5;  /* #a32f05 */
+  --primitive-lazada-orange-soft: 255 243 237;/* #fff3ed */
+  --primitive-lazada-orange-dark: 255 122 69; /* #ff7a45 */
+  --primitive-lazada-orange-dark-hover: 255 150 107; /* #ff966b */
+  --primitive-lazada-price-dark: 255 133 82;  /* #ff8552 */
+  --primitive-lazada-orange-950: 59 23 8;     /* #3b1708 */
+  --primitive-lazada-green: 0 130 79;         /* #00824f (WCAG AA harmonized from #00b26a) */
+  --primitive-lazada-bg: 245 245 245;         /* #f5f5f5 */
+  --primitive-lazada-muted: 238 238 238;      /* #eeeeee */
+  --primitive-lazada-border: 229 229 229;     /* #e5e5e5 */
+  --primitive-lazada-text: 34 34 34;          /* #222222 */
+  --primitive-lazada-text-muted: 89 89 89;    /* #595959 */
+  --primitive-lazada-dark-bg: 11 16 33;       /* #0b1021 */
+  --primitive-lazada-dark-card: 19 26 51;     /* #131a33 */
+  --primitive-lazada-dark-muted: 30 39 71;    /* #1e2747 */
+  --primitive-lazada-dark-text: 245 247 255;  /* #f5f7ff */
+  --primitive-lazada-dark-subtext: 163 174 208;/* #a3aed0 */
+
   /* Spacing (4/8px rhythm) */
   --space-1: 0.25rem;   /* 4px */
   --space-2: 0.5rem;    /* 8px */
@@ -245,11 +272,72 @@
   --ch-ring: var(--primitive-orange-400);
 }
 
+/* =====================================================================
+ * Preset 3: Lazada Signature (`data-theme="lazada"`)
+ * Deep Indigo (#0F146D) + Magenta logo wave (#FF2FB8) + AA-harmonized
+ * Lazada Flame Orange (#C83B07 from #F85606) on #F5F5F5 canvas.
+ * ===================================================================== */
+[data-theme="lazada"] {
+  --ch-background: var(--primitive-lazada-bg);
+  --ch-foreground: var(--primitive-lazada-text);
+  --ch-card: var(--primitive-white);
+  --ch-card-foreground: var(--primitive-lazada-text);
+  --ch-muted: var(--primitive-lazada-muted);
+  --ch-muted-foreground: var(--primitive-lazada-text-muted);
+  --ch-border: var(--primitive-lazada-border);
+
+  --ch-header-bg: var(--primitive-white);
+  --ch-header-fg: var(--primitive-lazada-indigo);
+  --ch-primary: var(--primitive-lazada-indigo);
+  --ch-primary-hover: var(--primitive-lazada-indigo-deep);
+  --ch-primary-foreground: var(--primitive-white);
+  --ch-price: var(--primitive-lazada-orange);
+  --ch-cta: var(--primitive-lazada-orange);
+  --ch-cta-hover: var(--primitive-lazada-orange-hover);
+  --ch-cta-foreground: var(--primitive-white);
+  --ch-accent-gold: var(--primitive-lazada-pink);
+  --ch-chip-bg: var(--primitive-lazada-indigo-soft);
+  --ch-chip-fg: var(--primitive-lazada-indigo);
+  --ch-promo-soft: var(--primitive-lazada-orange-soft);
+  --ch-promo-soft-fg: var(--primitive-lazada-orange-hover);
+  --ch-verified: var(--primitive-lazada-green);
+  --ch-ring: var(--primitive-lazada-indigo);
+}
+
+.dark[data-theme="lazada"] {
+  --ch-background: var(--primitive-lazada-dark-bg);
+  --ch-foreground: var(--primitive-lazada-dark-text);
+  --ch-card: var(--primitive-lazada-dark-card);
+  --ch-card-foreground: var(--primitive-lazada-dark-text);
+  --ch-muted: var(--primitive-lazada-dark-muted);
+  --ch-muted-foreground: var(--primitive-lazada-dark-subtext);
+  --ch-border: var(--primitive-lazada-dark-muted);
+
+  --ch-header-bg: var(--primitive-lazada-dark-card);
+  --ch-header-fg: var(--primitive-lazada-dark-text);
+  --ch-primary: var(--primitive-lazada-indigo-300);
+  --ch-primary-hover: var(--primitive-lazada-indigo-200);
+  --ch-primary-foreground: var(--primitive-lazada-dark-bg);
+  --ch-price: var(--primitive-lazada-price-dark);
+  --ch-cta: var(--primitive-lazada-orange-dark);
+  --ch-cta-hover: var(--primitive-lazada-orange-dark-hover);
+  --ch-cta-foreground: var(--primitive-lazada-dark-bg);
+  --ch-accent-gold: var(--primitive-lazada-indigo);
+  --ch-chip-bg: var(--primitive-lazada-dark-muted);
+  --ch-chip-fg: var(--primitive-lazada-indigo-100);
+  --ch-promo-soft: var(--primitive-lazada-orange-950);
+  --ch-promo-soft-fg: var(--primitive-lazada-orange-dark-hover);
+  --ch-verified: var(--primitive-emerald-400);
+  --ch-ring: var(--primitive-lazada-indigo-300);
+}
+
 /* CSS Color Aliases — recomputed on every theme/mode scope for direct var(--color-*) usage */
 :root,
 .dark,
 [data-theme="retail-giant"],
-.dark[data-theme="retail-giant"] {
+.dark[data-theme="retail-giant"],
+[data-theme="lazada"],
+.dark[data-theme="lazada"] {
   --color-background: rgb(var(--ch-background));
   --color-foreground: rgb(var(--ch-foreground));
   --color-card: rgb(var(--ch-card));
