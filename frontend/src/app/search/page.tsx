@@ -60,18 +60,21 @@ export default async function SearchPage({
     getServerI18n(),
     fetchCategoriesSSR(),
     fetchLocationsSSR(),
-    fetchListingsSSR({
-      q: sp.q,
-      category: sp.category,
-      location: sp.location,
-      min_price: sp.min_price,
-      max_price: sp.max_price,
-      condition: sp.condition,
-      price_type: sp.price_type,
-      on_sale: sp.on_sale === "true" ? "true" : undefined,
-      sort: sortMode,
-      limit: 20,
-    }),
+    fetchListingsSSR(
+      {
+        q: sp.q,
+        category: sp.category,
+        location: sp.location,
+        min_price: sp.min_price,
+        max_price: sp.max_price,
+        condition: sp.condition,
+        price_type: sp.price_type,
+        on_sale: sp.on_sale === "true" ? "true" : undefined,
+        sort: sortMode,
+        limit: 20,
+      },
+      { revalidate: 20 }
+    ),
   ]);
 
   const catMap = new Map(categories.map((c) => [c.slug, c]));

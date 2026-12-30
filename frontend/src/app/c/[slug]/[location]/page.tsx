@@ -60,7 +60,10 @@ export default async function CategoryLocationPage({
     getServerI18n(),
     fetchCategoriesSSR(),
     fetchLocationsSSR(),
-    fetchListingsSSR({ category: slug, location, limit: 20, sort: "newest" }),
+    fetchListingsSSR(
+      { category: slug, location, limit: 20, sort: "newest" },
+      { revalidate: 30 }
+    ),
   ]);
 
   const currentCat = categories.find((c) => c.slug === slug);

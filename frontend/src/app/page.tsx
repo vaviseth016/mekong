@@ -31,7 +31,10 @@ export default async function HomePage() {
     getServerI18n(),
     fetchCategoriesSSR(),
     fetchLocationsSSR(),
-    fetchListingsSSR({ limit: 20, sort: "newest" }),
+    fetchListingsSSR(
+      { limit: 20, sort: "newest", include_total_count: "false" },
+      { revalidate: 30 }
+    ),
   ]);
 
   const rootCategories = categories.filter((c) => !c.parent_id);

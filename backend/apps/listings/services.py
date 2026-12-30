@@ -27,6 +27,7 @@ from apps.media.services import MediaService
 from apps.moderation.keyword_trie import scan_prohibited_keywords
 from apps.moderation.services import AuditLogService, BlocklistService
 
+from .cache import bump_listings_feed_cache
 from .hierarchy import get_top_level_category_id
 from .models import Category, Favorite, Listing, Location, SavedSearch
 from .validators import validate_category_attributes, validate_realistic_price
@@ -276,6 +277,7 @@ class ListingLifecycleService:
                 )
 
         if publish:
+            bump_listings_feed_cache()
             AuditLogService.record(
                 actor=locked_seller,
                 action="listing.published",
@@ -484,6 +486,7 @@ class ListingLifecycleService:
                     },
                     ip_hash=ip_hash,
                 )
+        bump_listings_feed_cache()
         return listing
 
     @classmethod
@@ -499,6 +502,7 @@ class ListingLifecycleService:
         listing.status = Listing.Status.SOLD
         listing.sold_at = timezone.now()
         listing.save(update_fields=["status", "sold_at", "updated_at"])
+        bump_listings_feed_cache()
         AuditLogService.record(actor=owner, action="listing.marked_sold", target_type="listing", target_id=str(listing.id), ip_hash=ip_hash)
         return listing
 
@@ -520,6 +524,7 @@ class ListingLifecycleService:
         listing.published_at = now
         listing.expires_at = now + timedelta(days=expire_days)
         listing.save(update_fields=["status", "published_at", "expires_at", "updated_at"])
+        bump_listings_feed_cache()
         AuditLogService.record(actor=owner, action="listing.renewed", target_type="listing", target_id=str(listing.id), ip_hash=ip_hash)
         return listing
 
@@ -535,18 +540,21 @@ class ListingLifecycleService:
         listing.status = Listing.Status.REMOVED
         listing.deleted_at = timezone.now()
         listing.save(update_fields=["status", "deleted_at", "updated_at"])
+        bump_listings_feed_cache()
         AuditLogService.record(actor=actor, action="listing.deleted", target_type="listing", target_id=str(listing.id), ip_hash=ip_hash)
 
     @staticmethod
     def hide_by_system(*, listing: Listing, reason: str) -> None:
         listing.status = Listing.Status.HIDDEN
         listing.save(update_fields=["status", "updated_at"])
+        bump_listings_feed_cache()
         AuditLogService.record(actor=None, action="listing.auto_hidden", target_type="listing", target_id=str(listing.id), reason=reason)
 
     @staticmethod
     def hide_by_moderator(*, listing: Listing, actor, reason: str = "", ip_hash: str = "") -> None:
         listing.status = Listing.Status.HIDDEN
         listing.save(update_fields=["status", "updated_at"])
+        bump_listings_feed_cache()
         AuditLogService.record(actor=actor, action="moderation.hide", target_type="listing", target_id=str(listing.id), reason=reason, ip_hash=ip_hash)
 
     @staticmethod
@@ -556,6 +564,7 @@ class ListingLifecycleService:
         if not listing.expires_at or listing.expires_at <= timezone.now():
             listing.expires_at = timezone.now() + timedelta(days=int(getattr(settings, "LISTING_EXPIRE_DAYS", 30)))
         listing.save(update_fields=["status", "deleted_at", "expires_at", "updated_at"])
+        bump_listings_feed_cache()
         AuditLogService.record(actor=actor, action="moderation.restore", target_type="listing", target_id=str(listing.id), reason=reason, ip_hash=ip_hash)
 
     @staticmethod
@@ -563,12 +572,16 @@ class ListingLifecycleService:
         listing.status = Listing.Status.REMOVED
         listing.deleted_at = timezone.now()
         listing.save(update_fields=["status", "deleted_at", "updated_at"])
+        bump_listings_feed_cache()
         AuditLogService.record(actor=actor, action="moderation.remove", target_type="listing", target_id=str(listing.id), reason=reason, ip_hash=ip_hash)
 
     @staticmethod
     def remove_all_for_user(*, user) -> int:
         now = timezone.now()
-        return Listing.objects.filter(seller=user).update(status=Listing.Status.REMOVED, deleted_at=now)
+        count = Listing.objects.filter(seller=user).update(status=Listing.Status.REMOVED, deleted_at=now)
+        if count > 0:
+            bump_listings_feed_cache()
+        return count
 
     @staticmethod
     def expire_overdue_listings() -> int:
@@ -903,6 +916,7 @@ class CategoryAdminService:
             attribute_schema={"fields": {}},
         )
         invalidate_hierarchy_caches()
+        bump_listings_feed_cache()
         AuditLogService.record(
             actor=actor,
             action="admin.category_created",
@@ -995,6 +1009,7 @@ class CategoryAdminService:
 
         cat.save(update_fields=list(dict.fromkeys(updates)))
         invalidate_hierarchy_caches()
+        bump_listings_feed_cache()
         AuditLogService.record(
             actor=actor,
             action="admin.category_updated",

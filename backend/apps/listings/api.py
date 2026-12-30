@@ -14,6 +14,7 @@ from apps.common.security import get_trusted_client_ip, hash_ip
 from apps.common.text import normalize_khmer_text
 from apps.search.adapters import SearchQuery, get_search_adapter
 
+from .cache import FEED_CACHE_TTL, build_feed_cache_key
 from .models import Category, Favorite, Listing, Location
 from .serializers import serialize_category, serialize_listing_card, serialize_listing_detail, serialize_location
 from .services import (
@@ -109,33 +110,68 @@ def search_listings(
     sort: str = "newest",
     cursor: str | None = None,
     limit: int = 20,
+    include_total_count: bool = True,
 ):
-    query = SearchQuery(
-        q=q,
-        category_slug_or_id=category,
-        location_slug_or_id=location,
-        min_price=min_price,
-        max_price=max_price,
-        currency=currency,
-        condition=condition,
-        price_type=price_type,
-        on_sale=on_sale,
-        seller_id=str(seller_id) if seller_id else None,
-        sort=sort,
-        cursor=cursor,
-        limit=limit,
+    cache_key = build_feed_cache_key(
+        {
+            "q": normalize_khmer_text(q)[:100].lower(),
+            "category": category or "",
+            "location": location or "",
+            "min_price": min_price or "",
+            "max_price": max_price or "",
+            "currency": currency,
+            "condition": condition or "",
+            "price_type": price_type or "",
+            "on_sale": "1" if on_sale else "0",
+            "seller_id": str(seller_id) if seller_id else "",
+            "sort": sort,
+            "cursor": cursor or "",
+            "limit": max(1, min(int(limit or 20), 40)),
+            "include_total_count": "1" if include_total_count else "0",
+        }
     )
-    result = get_search_adapter().search(query)
+    cached_payload = cache.get(cache_key)
+    if cached_payload is None:
+        query = SearchQuery(
+            q=q,
+            category_slug_or_id=category,
+            location_slug_or_id=location,
+            min_price=min_price,
+            max_price=max_price,
+            currency=currency,
+            condition=condition,
+            price_type=price_type,
+            on_sale=on_sale,
+            seller_id=str(seller_id) if seller_id else None,
+            sort=sort,
+            cursor=cursor,
+            limit=limit,
+            include_total_count=include_total_count,
+        )
+        result = get_search_adapter().search(query)
+        cached_payload = {
+            "items": [serialize_listing_card(item, is_favorited=False) for item in result.items],
+            "next_cursor": result.next_cursor,
+            "has_more": result.has_more,
+            "total_count": result.total_count,
+        }
+        cache.set(cache_key, cached_payload, timeout=FEED_CACHE_TTL)
+
     user = get_optional_user(request)
-    fav_ids: set[str] = set()
-    if user is not None and result.items:
-        ids = [item.id for item in result.items]
-        fav_ids = {str(fid) for fid in Favorite.objects.filter(user=user, listing_id__in=ids).values_list("listing_id", flat=True)}
+    if user is None or not cached_payload["items"]:
+        return cached_payload
+
+    ids = [UUID(item["id"]) for item in cached_payload["items"]]
+    fav_ids = {
+        str(fid)
+        for fid in Favorite.objects.filter(user=user, listing_id__in=ids).values_list("listing_id", flat=True)
+    }
     return {
-        "items": [serialize_listing_card(item, is_favorited=str(item.id) in fav_ids) for item in result.items],
-        "next_cursor": result.next_cursor,
-        "has_more": result.has_more,
-        "total_count": result.total_count,
+        **cached_payload,
+        "items": [
+            {**item, "is_favorited": item["id"] in fav_ids}
+            for item in cached_payload["items"]
+        ],
     }
 
 

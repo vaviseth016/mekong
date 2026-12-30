@@ -15,7 +15,15 @@ from apps.common.security import get_trusted_client_ip, hash_ip
 from apps.media.services import MediaService
 from apps.moderation.services import AuditLogService
 
-from .auth import AuthBearer, get_optional_user, require_admin, require_moderator
+from .auth import (
+    AuthBearer,
+    get_optional_user,
+    invalidate_cached_me,
+    require_admin,
+    require_moderator,
+    resolve_cached_me_payload,
+    set_cached_me,
+)
 from .models import User
 from .passkeys import PasskeyService
 from .services import AuthService
@@ -160,6 +168,7 @@ def register(request, payload: RegisterIn):
 def verify_email(request, payload: VerifyEmailIn):
     ip_hash = hash_ip(get_trusted_client_ip(request))
     user = AuthService.verify_email(payload.token, ip_hash=ip_hash)
+    invalidate_cached_me(user.id)
     return {"verified": True, "user": _serialize_private_user(user)}
 
 
@@ -231,9 +240,15 @@ def logout(request):
     return resp
 
 
-@router.get("/users/me", auth=AuthBearer())
+@router.get("/users/me")
 def get_me(request):
-    return _serialize_private_user(request.auth)
+    cached_data, user = resolve_cached_me_payload(request)
+    if cached_data is not None:
+        return cached_data
+    assert user is not None
+    data = _serialize_private_user(user)
+    set_cached_me(user, data)
+    return data
 
 
 @router.get("/users/me/summary", auth=AuthBearer())
@@ -246,7 +261,9 @@ def upload_my_avatar(request, file: UploadedFile = File(...)):
     ip_hash = hash_ip(get_trusted_client_ip(request))
     MediaService.upload_avatar(user=request.auth, raw_bytes=file.read(), ip_hash=ip_hash)
     request.auth.refresh_from_db()
-    return _serialize_private_user(request.auth)
+    data = _serialize_private_user(request.auth)
+    set_cached_me(request.auth, data)
+    return data
 
 
 @router.delete("/users/me/avatar", auth=AuthBearer())
@@ -254,7 +271,9 @@ def delete_my_avatar(request):
     ip_hash = hash_ip(get_trusted_client_ip(request))
     MediaService.delete_avatar(user=request.auth, ip_hash=ip_hash)
     request.auth.refresh_from_db()
-    return _serialize_private_user(request.auth)
+    data = _serialize_private_user(request.auth)
+    set_cached_me(request.auth, data)
+    return data
 
 
 class ChangePasswordIn(Schema):
@@ -295,6 +314,7 @@ def admin_verify_user_email(request, user_id: UUID):
     require_admin(request.auth)
     ip_hash = hash_ip(get_trusted_client_ip(request))
     user = AuthService.admin_verify_user_email(actor=request.auth, target_user_id=user_id, ip_hash=ip_hash)
+    invalidate_cached_me(user.id)
     return _serialize_private_user(user)
 
 
@@ -309,6 +329,7 @@ def admin_set_user_status(request, user_id: UUID, payload: AdminUserStatusIn):
         reason=payload.reason,
         ip_hash=ip_hash,
     )
+    invalidate_cached_me(user.id)
     return _serialize_private_user(user)
 
 
@@ -322,6 +343,7 @@ def admin_set_user_role(request, user_id: UUID, payload: AdminUserRoleIn):
         role=payload.role,
         ip_hash=ip_hash,
     )
+    invalidate_cached_me(user.id)
     return _serialize_private_user(user)
 
 
@@ -337,13 +359,17 @@ def update_me(request, payload: UpdateProfileIn):
         default_province_id=payload.default_province_id,
         ip_hash=ip_hash,
     )
-    return _serialize_private_user(user)
+    data = _serialize_private_user(user)
+    set_cached_me(user, data)
+    return data
 
 
 @router.delete("/users/me", auth=AuthBearer())
 def delete_me(request, payload: DeleteAccountIn):
     ip_hash = hash_ip(get_trusted_client_ip(request))
+    user_id = request.auth.id
     AuthService.delete_own_account(user=request.auth, confirmation=payload.confirmation, ip_hash=ip_hash)
+    invalidate_cached_me(user_id)
     resp = JsonResponse({"deleted": True})
     resp.delete_cookie(settings.AUTH_ACCESS_COOKIE_NAME, path="/")
     resp.delete_cookie(settings.AUTH_REFRESH_COOKIE_NAME, path="/")
@@ -423,6 +449,7 @@ def admin_set_official_shop(request, user_id: UUID, payload: AdminOfficialShopIn
         is_official_shop=payload.is_official_shop,
         ip_hash=ip_hash,
     )
+    invalidate_cached_me(user.id)
     return {"id": str(user.id), "is_official_shop": bool(user.is_official_shop)}
 
 

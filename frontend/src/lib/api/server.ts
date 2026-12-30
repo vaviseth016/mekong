@@ -58,22 +58,23 @@ async function ssrFetch<T>(
   }
 }
 
-export async function fetchCategoriesSSR(): Promise<CategoryItem[]> {
+export const fetchCategoriesSSR = cache(async (): Promise<CategoryItem[]> => {
   const data = await ssrFetch<{ items: CategoryItem[] }>("categories/", {
     revalidate: 300,
   });
   return data?.items ?? [];
-}
+});
 
-export async function fetchLocationsSSR(): Promise<LocationItem[]> {
+export const fetchLocationsSSR = cache(async (): Promise<LocationItem[]> => {
   const data = await ssrFetch<{ items: LocationItem[] }>("locations/", {
     revalidate: 300,
   });
   return data?.items ?? [];
-}
+});
 
 export async function fetchListingsSSR(
-  params: Record<string, string | number | undefined | null>
+  params: Record<string, string | number | undefined | null>,
+  options: { revalidate?: number } = {}
 ): Promise<ListingFeedResponse> {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -82,7 +83,16 @@ export async function fetchListingsSSR(
     }
   }
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
-  const data = await ssrFetch<ListingFeedResponse>(`listings/${suffix}`);
+  let useRevalidate: number | undefined = undefined;
+  if (typeof options.revalidate === "number") {
+    const token = await resolveRequestAccessToken();
+    if (!token) {
+      useRevalidate = options.revalidate;
+    }
+  }
+  const data = await ssrFetch<ListingFeedResponse>(`listings/${suffix}`, {
+    revalidate: useRevalidate,
+  });
   return data ?? { items: [], next_cursor: null, has_more: false };
 }
 

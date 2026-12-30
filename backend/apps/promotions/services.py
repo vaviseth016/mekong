@@ -239,6 +239,9 @@ class BoostService:
                 listing.save(update_fields=["featured_tier", "featured_until", "updated_at"])
 
             order.save()
+            from apps.listings.cache import bump_listings_feed_cache
+
+            bump_listings_feed_cache()
             AuditLogService.record(
                 actor=actor,
                 action="boost.approved",
@@ -291,6 +294,9 @@ class BoostService:
         ).update(status=BoostOrder.Status.REVOKED, rejection_reason=reason[:500])
 
         Listing.all_objects.filter(id=listing_id).update(featured_tier="", featured_until=None)
+        from apps.listings.cache import bump_listings_feed_cache
+
+        bump_listings_feed_cache()
         if count > 0:
             AuditLogService.record(
                 actor=actor,
@@ -341,6 +347,10 @@ class BoostService:
                 listing.featured_until = None
             listing.save(update_fields=["featured_tier", "featured_until", "updated_at"])
 
+        if expired_count > 0 or stale_listings:
+            from apps.listings.cache import bump_listings_feed_cache
+
+            bump_listings_feed_cache()
         return expired_count
 
     @staticmethod

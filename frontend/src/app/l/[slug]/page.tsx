@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Clock, Eye, MapPin, Star, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -71,6 +72,60 @@ export async function generateMetadata({
   };
 }
 
+async function RelatedListingsSection({
+  categorySlug,
+  excludeId,
+  heading,
+}: {
+  categorySlug: string;
+  excludeId: string;
+  heading: string;
+}) {
+  const relatedFeed = await fetchListingsSSR(
+    {
+      category: categorySlug,
+      limit: 5,
+      sort: "newest",
+      include_total_count: "false",
+    },
+    { revalidate: 60 }
+  );
+  const relatedItems = relatedFeed.items
+    .filter((item) => item.id !== excludeId)
+    .slice(0, 4);
+
+  if (relatedItems.length === 0) return null;
+
+  return (
+    <section aria-labelledby="related-heading" className="space-y-3 pt-4 border-t border-border">
+      <h2 id="related-heading" className="text-base sm:text-lg font-bold text-foreground">
+        {heading}
+      </h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
+        {relatedItems.map((item) => (
+          <ListingCard key={item.id} listing={item} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RelatedListingsSkeleton() {
+  return (
+    <div className="space-y-3 pt-4 border-t border-border" aria-hidden="true">
+      <div className="h-5 w-40 rounded bg-muted animate-pulse" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="aspect-[4/5] rounded-card border border-border bg-muted/60 animate-pulse"
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default async function ListingDetailPage({
   params,
 }: {
@@ -93,15 +148,6 @@ export default async function ListingDetailPage({
   if (decodedParam !== canonicalSlug) {
     permanentRedirect(detail.canonical_path);
   }
-
-  const relatedFeed = await fetchListingsSSR({
-    category: detail.category.slug,
-    limit: 5,
-    sort: "newest",
-  });
-  const relatedItems = relatedFeed.items
-    .filter((item) => item.id !== detail.id)
-    .slice(0, 4);
 
   const price = formatPriceDisplay(
     detail.price_amount,
@@ -391,18 +437,13 @@ export default async function ListingDetailPage({
         </aside>
       </div>
 
-      {relatedItems.length > 0 && (
-        <section aria-labelledby="related-heading" className="space-y-3 pt-4 border-t border-border">
-          <h2 id="related-heading" className="text-base sm:text-lg font-bold text-foreground">
-            {t.listing.relatedListings}
-          </h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 sm:gap-4">
-            {relatedItems.map((item) => (
-              <ListingCard key={item.id} listing={item} />
-            ))}
-          </div>
-        </section>
-      )}
+      <Suspense fallback={<RelatedListingsSkeleton />}>
+        <RelatedListingsSection
+          categorySlug={detail.category.slug}
+          excludeId={detail.id}
+          heading={t.listing.relatedListings}
+        />
+      </Suspense>
     </div>
   );
 }

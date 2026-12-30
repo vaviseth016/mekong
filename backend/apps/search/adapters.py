@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from apps.common.text import normalize_khmer_text
 from apps.common.value_objects import Money, PaginationCursor
+from apps.listings.cache import has_active_featured_listings
 from apps.listings.hierarchy import get_category_descendants, get_location_descendants
 from apps.listings.models import Category, Listing, Location
 
@@ -143,7 +144,13 @@ class DatabaseSearchAdapter:
 
         # Wave 2A: Interleave active Featured listings on page 1 (strictly capped <= 20%)
         featured_items: list[Listing] = []
-        if query.include_featured and sort_mode == "newest" and not query.cursor and not query.seller_id:
+        if (
+            query.include_featured
+            and sort_mode == "newest"
+            and not query.cursor
+            and not query.seller_id
+            and has_active_featured_listings()
+        ):
             now = timezone.now()
             max_featured = max(1, math.floor(limit * 0.2))
             feat_tiers = ["home", "category"] if query.category_slug_or_id else ["home"]
