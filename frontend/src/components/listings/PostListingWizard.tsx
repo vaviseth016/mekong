@@ -18,7 +18,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { CustomSelect, CustomSelectOption } from "@/components/ui/custom-select";
-import { Input, Label, Textarea } from "@/components/ui/input";
+import { FieldError, Input, Label, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ShareCard } from "./ShareCard";
 import { CategoryIcon } from "./CategoryIcon";
@@ -114,6 +114,12 @@ export function PostListingWizard({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    title?: string;
+    price?: string;
+    originalPrice?: string;
+    location?: string;
+  }>({});
   const [published, setPublished] = useState<ListingDetailItem | null>(null);
 
   // Restore draft from sessionStorage on create flow
@@ -427,23 +433,31 @@ export function PostListingWizard({
       return t.sell.categoryRequired;
     }
     if (stepNum === 3) {
+      const next: { title?: string; price?: string; originalPrice?: string } = {};
       if (title.trim().length < 3) {
-        return t.sell.titleRequired;
+        next.title = t.sell.titleRequired;
       }
       if (priceType !== "free") {
         if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
-          return t.sell.priceRequired;
-        }
-        if (khrBelowMin) {
-          return t.sell.khrMinWarning;
+          next.price = t.sell.priceRequired;
+        } else if (khrBelowMin) {
+          next.price = t.sell.khrMinWarning;
         }
         if (origPriceInvalid) {
-          return t.sell.originalPriceInvalid;
+          next.originalPrice = t.sell.originalPriceInvalid;
         }
       }
+      setFieldErrors((prev) => ({ ...prev, title: next.title, price: next.price, originalPrice: next.originalPrice }));
+      if (next.title) return next.title;
+      if (next.price) return next.price;
+      if (next.originalPrice) return next.originalPrice;
     }
-    if (stepNum === 4 && !locationId) {
-      return t.sell.locationRequired;
+    if (stepNum === 4) {
+      if (!locationId) {
+        setFieldErrors((prev) => ({ ...prev, location: t.sell.locationRequired }));
+        return t.sell.locationRequired;
+      }
+      setFieldErrors((prev) => ({ ...prev, location: undefined }));
     }
     return null;
   }
@@ -598,6 +612,7 @@ export function PostListingWizard({
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="rounded-card border border-border bg-card p-4 sm:p-6 shadow-card space-y-5"
       >
         <p className="text-xs text-muted-foreground">{t.sell.requiredHint}</p>
@@ -864,11 +879,15 @@ export function PostListingWizard({
               <Input
                 id="sell-title"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                invalid={Boolean(fieldErrors.title)}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  if (fieldErrors.title) setFieldErrors((prev) => ({ ...prev, title: undefined }));
+                }}
                 placeholder={t.sell.titlePlaceholder}
-                required
                 maxLength={140}
               />
+              <FieldError message={fieldErrors.title} />
             </div>
 
             <div>
@@ -922,11 +941,15 @@ export function PostListingWizard({
                   type="text"
                   inputMode="decimal"
                   value={priceType === "free" ? "0" : priceRaw}
-                  onChange={(e) => setPriceRaw(e.target.value)}
+                  invalid={Boolean(fieldErrors.price)}
+                  onChange={(e) => {
+                    setPriceRaw(e.target.value);
+                    if (fieldErrors.price) setFieldErrors((prev) => ({ ...prev, price: undefined }));
+                  }}
                   disabled={priceType === "free"}
                   className="tabular-nums"
-                  required={priceType !== "free"}
                 />
+                <FieldError message={fieldErrors.price} />
               </div>
             </div>
 
@@ -1006,7 +1029,11 @@ export function PostListingWizard({
               <CustomSelect
                 id="sell-location"
                 value={locationId}
-                onValueChange={setLocationId}
+                invalid={Boolean(fieldErrors.location)}
+                onValueChange={(val) => {
+                  setLocationId(val);
+                  if (fieldErrors.location) setFieldErrors((prev) => ({ ...prev, location: undefined }));
+                }}
                 required
                 searchable
                 placeholder="—"
@@ -1015,6 +1042,7 @@ export function PostListingWizard({
                 groupIcons={locationGroupIcons}
                 options={locationOptions}
               />
+              <FieldError message={fieldErrors.location} />
             </div>
 
             <div className="space-y-3 rounded-card border border-border bg-muted/40 p-4">

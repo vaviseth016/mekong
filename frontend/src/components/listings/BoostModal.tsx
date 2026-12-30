@@ -152,7 +152,7 @@ export function BoostModal({
               <Loader2 className="h-6 w-6 animate-spin" strokeWidth={1.75} aria-hidden="true" />
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div className="space-y-2">
                 <p className="text-sm font-bold text-foreground">
                   {t.boost.selectPackage}

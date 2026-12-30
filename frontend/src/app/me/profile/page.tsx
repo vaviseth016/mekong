@@ -27,8 +27,9 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CustomSelect } from "@/components/ui/custom-select";
-import { Input, Label } from "@/components/ui/input";
+import { FieldError, Input, Label } from "@/components/ui/input";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { PasskeyManagerCard } from "@/components/auth/PasskeyManagerCard";
 import { ProfileSkeleton } from "@/components/listings/ListingSkeleton";
@@ -64,6 +65,7 @@ export default function MyProfilePage() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [profileFieldErrors, setProfileFieldErrors] = useState<{ displayName?: string }>({});
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -72,9 +74,16 @@ export default function MyProfilePage() {
   const [changingPw, setChangingPw] = useState(false);
   const [pwMsg, setPwMsg] = useState<string | null>(null);
   const [pwError, setPwError] = useState<string | null>(null);
+  const [pwFieldErrors, setPwFieldErrors] = useState<{
+    currentPassword?: string;
+    newPassword?: string;
+    confirmPassword?: string;
+  }>({});
 
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [confirmRemoveAvatar, setConfirmRemoveAvatar] = useState(false);
+  const [deleteSearchTarget, setDeleteSearchTarget] = useState<SavedSearchItem | null>(null);
 
   const [tgLink, setTgLink] = useState<TelegramLinkResponse | null>(null);
   const [generatingTg, setGeneratingTg] = useState(false);
@@ -152,6 +161,12 @@ export default function MyProfilePage() {
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
+    if (!displayName.trim()) {
+      setProfileFieldErrors({ displayName: t.validation.required });
+      window.document.getElementById("prof-name")?.focus();
+      return;
+    }
+    setProfileFieldErrors({});
     setSaving(true);
     setMsg(null);
     setError(null);
@@ -180,10 +195,33 @@ export default function MyProfilePage() {
     e.preventDefault();
     setPwMsg(null);
     setPwError(null);
-    if (newPassword !== confirmPassword) {
-      setPwError(t.profile.passwordMismatch);
+    const nextErrors: {
+      currentPassword?: string;
+      newPassword?: string;
+      confirmPassword?: string;
+    } = {};
+    if (!currentPassword) nextErrors.currentPassword = t.validation.required;
+    if (!newPassword) {
+      nextErrors.newPassword = t.validation.required;
+    } else if (newPassword.length < 8) {
+      nextErrors.newPassword = t.validation.passwordMin;
+    }
+    if (!confirmPassword) {
+      nextErrors.confirmPassword = t.validation.required;
+    } else if (newPassword && newPassword !== confirmPassword) {
+      nextErrors.confirmPassword = t.profile.passwordMismatch;
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setPwFieldErrors(nextErrors);
+      const focusId = nextErrors.currentPassword
+        ? "cur-pw"
+        : nextErrors.newPassword
+        ? "new-pw"
+        : "confirm-pw";
+      window.document.getElementById(focusId)?.focus();
       return;
     }
+    setPwFieldErrors({});
     setChangingPw(true);
     try {
       const res = await fetch("/api/auth/change-password", {
@@ -409,7 +447,7 @@ export default function MyProfilePage() {
                   variant="ghost"
                   size="sm"
                   disabled={uploadingAvatar}
-                  onClick={() => void handleRemoveAvatar()}
+                  onClick={() => setConfirmRemoveAvatar(true)}
                   className="text-destructive hover:bg-destructive/10"
                 >
                   <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -516,6 +554,7 @@ export default function MyProfilePage() {
           {/* Edit profile form */}
           <form
             onSubmit={handleSave}
+            noValidate
             className="rounded-card border border-border bg-card p-5 shadow-card space-y-4"
           >
             <h2 className="text-base font-bold text-foreground">{t.profile.title}</h2>
@@ -525,9 +564,13 @@ export default function MyProfilePage() {
                 <Input
                   id="prof-name"
                   value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  required
+                  invalid={Boolean(profileFieldErrors.displayName)}
+                  onChange={(e) => {
+                    setDisplayName(e.target.value);
+                    if (profileFieldErrors.displayName) setProfileFieldErrors({});
+                  }}
                 />
+                <FieldError message={profileFieldErrors.displayName} />
               </div>
               <div className="sm:col-span-2">
                 <Label htmlFor="prof-username">{t.profile.username}</Label>
@@ -599,6 +642,7 @@ export default function MyProfilePage() {
           {user.email && (
             <form
               onSubmit={handleChangePassword}
+              noValidate
               className="rounded-card border border-border bg-card p-5 shadow-card space-y-4"
             >
               <div className="flex items-center justify-between gap-2">
@@ -628,9 +672,15 @@ export default function MyProfilePage() {
                     type={showPw ? "text" : "password"}
                     autoComplete="current-password"
                     value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    required
+                    invalid={Boolean(pwFieldErrors.currentPassword)}
+                    onChange={(e) => {
+                      setCurrentPassword(e.target.value);
+                      if (pwFieldErrors.currentPassword) {
+                        setPwFieldErrors((prev) => ({ ...prev, currentPassword: undefined }));
+                      }
+                    }}
                   />
+                  <FieldError message={pwFieldErrors.currentPassword} />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -640,10 +690,15 @@ export default function MyProfilePage() {
                       type={showPw ? "text" : "password"}
                       autoComplete="new-password"
                       value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      minLength={8}
-                      required
+                      invalid={Boolean(pwFieldErrors.newPassword)}
+                      onChange={(e) => {
+                        setNewPassword(e.target.value);
+                        if (pwFieldErrors.newPassword) {
+                          setPwFieldErrors((prev) => ({ ...prev, newPassword: undefined }));
+                        }
+                      }}
                     />
+                    <FieldError message={pwFieldErrors.newPassword} />
                   </div>
                   <div>
                     <Label htmlFor="confirm-pw" required>{t.profile.confirmNewPassword}</Label>
@@ -652,10 +707,15 @@ export default function MyProfilePage() {
                       type={showPw ? "text" : "password"}
                       autoComplete="new-password"
                       value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      minLength={8}
-                      required
+                      invalid={Boolean(pwFieldErrors.confirmPassword)}
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value);
+                        if (pwFieldErrors.confirmPassword) {
+                          setPwFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                        }
+                      }}
                     />
+                    <FieldError message={pwFieldErrors.confirmPassword} />
                   </div>
                 </div>
               </div>
@@ -691,7 +751,7 @@ export default function MyProfilePage() {
               <p className="text-sm text-muted-foreground khmer-safe">
                 {t.profile.deleteAccountDesc}
               </p>
-              <form onSubmit={handleDeleteAccount} className="space-y-3 pt-1">
+              <form onSubmit={handleDeleteAccount} noValidate className="space-y-3 pt-1">
                 <div>
                   <Label htmlFor="del-confirm">{t.profile.deleteConfirmLabel}</Label>
                   <Input
@@ -830,7 +890,7 @@ export default function MyProfilePage() {
                         size="sm"
                         aria-label={t.savedSearch.delete}
                         disabled={deletingSearchId === s.id}
-                        onClick={() => void handleDeleteSavedSearch(s.id)}
+                        onClick={() => setDeleteSearchTarget(s)}
                         className="text-destructive hover:bg-destructive/10"
                       >
                         <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -843,6 +903,41 @@ export default function MyProfilePage() {
           </section>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmRemoveAvatar}
+        onOpenChange={(open) => {
+          if (!open && !uploadingAvatar) setConfirmRemoveAvatar(false);
+        }}
+        title={t.confirm.removePhotoTitle}
+        description={t.confirm.removePhotoDesc}
+        variant="destructive"
+        confirmLabel={t.profile.removePhoto}
+        cancelLabel={t.confirm.cancel}
+        loading={uploadingAvatar}
+        onConfirm={async () => {
+          await handleRemoveAvatar();
+          setConfirmRemoveAvatar(false);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteSearchTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deletingSearchId) setDeleteSearchTarget(null);
+        }}
+        title={t.confirm.deleteSavedSearchTitle}
+        description={t.confirm.deleteSavedSearchDesc}
+        variant="destructive"
+        confirmLabel={t.savedSearch.delete}
+        cancelLabel={t.confirm.cancel}
+        loading={Boolean(deleteSearchTarget && deletingSearchId === deleteSearchTarget.id)}
+        onConfirm={async () => {
+          if (!deleteSearchTarget) return;
+          await handleDeleteSavedSearch(deleteSearchTarget.id);
+          setDeleteSearchTarget(null);
+        }}
+      />
     </div>
   );
 }

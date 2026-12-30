@@ -75,7 +75,7 @@ export function ReportModal({ listingId }: { listingId: string }) {
               <AlertDescription>{t.report.success}</AlertDescription>
             </Alert>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div>
                 <Label htmlFor="report-reason" required>{t.report.reasonLabel}</Label>
                 <CustomSelect

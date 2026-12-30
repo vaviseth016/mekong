@@ -8,7 +8,7 @@ import { MekongLogo } from "@/components/brand/MekongLogo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input, Label } from "@/components/ui/input";
+import { FieldError, Input, Label } from "@/components/ui/input";
 import { authPost, localizeApiError } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import { foldKhmerDigits } from "@/lib/utils";
@@ -45,6 +45,14 @@ export default function RegisterPage() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    displayName?: string;
+    email?: string;
+    password?: string;
+    phone?: string;
+    telegram?: string;
+    tos?: string;
+  }>({});
   const [done, setDone] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendMsg, setResendMsg] = useState<string | null>(null);
@@ -53,32 +61,61 @@ export default function RegisterPage() {
     e.preventDefault();
     setError(null);
 
-    if (!acceptTos) {
-      setError(t.auth.tosRequiredError);
-      return;
+    const nextErrors: {
+      displayName?: string;
+      email?: string;
+      password?: string;
+      phone?: string;
+      telegram?: string;
+      tos?: string;
+    } = {};
+    if (!displayName.trim()) nextErrors.displayName = t.validation.required;
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      nextErrors.email = t.validation.required;
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      nextErrors.email = t.validation.invalidEmail;
     }
-    if (password.length < 8) {
-      setError(t.auth.passwordTooShort);
-      return;
-    }
-    if (/^\d+$/.test(password)) {
-      setError(t.auth.passwordNumericOnly);
-      return;
+    if (!password) {
+      nextErrors.password = t.validation.required;
+    } else if (password.length < 8) {
+      nextErrors.password = t.auth.passwordTooShort;
+    } else if (/^\d+$/.test(password)) {
+      nextErrors.password = t.auth.passwordNumericOnly;
     }
     if (!isValidOptionalPhone(phone)) {
-      setError(t.auth.phoneInvalidHint);
-      return;
+      nextErrors.phone = t.auth.phoneInvalidHint;
     }
     if (!isValidOptionalTelegram(telegram)) {
-      setError(t.auth.telegramInvalidHint);
+      nextErrors.telegram = t.auth.telegramInvalidHint;
+    }
+    if (!acceptTos) {
+      nextErrors.tos = t.auth.tosRequiredError;
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      const firstId = nextErrors.displayName
+        ? "reg-name"
+        : nextErrors.email
+        ? "reg-email"
+        : nextErrors.password
+        ? "reg-password"
+        : nextErrors.phone
+        ? "reg-phone"
+        : nextErrors.telegram
+        ? "reg-tg"
+        : null;
+      if (firstId) window.document.getElementById(firstId)?.focus();
       return;
     }
+    setFieldErrors({});
 
     setLoading(true);
     try {
       await authPost("register", {
         display_name: displayName.trim(),
-        email: email.trim(),
+        email: trimmedEmail,
         password,
         phone: phone.trim() || null,
         telegram: telegram.trim() || null,
@@ -162,7 +199,7 @@ export default function RegisterPage() {
       ) : (
         <form
           onSubmit={handleSubmit}
-          noValidate={false}
+          noValidate
           className="rounded-card border border-border bg-card p-5 shadow-card space-y-4"
         >
           <div>
@@ -170,9 +207,15 @@ export default function RegisterPage() {
             <Input
               id="reg-name"
               value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              required
+              invalid={Boolean(fieldErrors.displayName)}
+              onChange={(e) => {
+                setDisplayName(e.target.value);
+                if (fieldErrors.displayName) {
+                  setFieldErrors((prev) => ({ ...prev, displayName: undefined }));
+                }
+              }}
             />
+            <FieldError message={fieldErrors.displayName} />
           </div>
           <div>
             <Label htmlFor="reg-email" required>{t.auth.email}</Label>
@@ -181,9 +224,15 @@ export default function RegisterPage() {
               type="email"
               autoComplete="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
+              invalid={Boolean(fieldErrors.email)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (fieldErrors.email) {
+                  setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                }
+              }}
             />
+            <FieldError message={fieldErrors.email} />
           </div>
           <div>
             <Label htmlFor="reg-password" required>{t.auth.password}</Label>
@@ -193,9 +242,13 @@ export default function RegisterPage() {
                 type={showPassword ? "text" : "password"}
                 autoComplete="new-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                minLength={8}
-                required
+                invalid={Boolean(fieldErrors.password)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) {
+                    setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                  }
+                }}
                 className="pr-12"
               />
               <button
@@ -214,6 +267,7 @@ export default function RegisterPage() {
             <p className="mt-1 text-xs text-muted-foreground khmer-safe">
               {t.auth.passwordHint}
             </p>
+            <FieldError message={fieldErrors.password} />
           </div>
           <div>
             <Label htmlFor="reg-phone">{t.auth.phoneOptional}</Label>
@@ -221,10 +275,17 @@ export default function RegisterPage() {
               id="reg-phone"
               type="tel"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              invalid={Boolean(fieldErrors.phone)}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                if (fieldErrors.phone) {
+                  setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                }
+              }}
               placeholder="+85512345678"
               className="tabular-nums"
             />
+            <FieldError message={fieldErrors.phone} />
             <p className="mt-1 text-xs text-muted-foreground khmer-safe">
               {t.auth.phoneHint}
             </p>
@@ -234,35 +295,49 @@ export default function RegisterPage() {
             <Input
               id="reg-tg"
               value={telegram}
-              onChange={(e) => setTelegram(e.target.value)}
+              invalid={Boolean(fieldErrors.telegram)}
+              onChange={(e) => {
+                setTelegram(e.target.value);
+                if (fieldErrors.telegram) {
+                  setFieldErrors((prev) => ({ ...prev, telegram: undefined }));
+                }
+              }}
               placeholder="@username"
             />
+            <FieldError message={fieldErrors.telegram} />
             <p className="mt-1 text-xs text-muted-foreground khmer-safe">
               {t.auth.telegramHint}
             </p>
           </div>
 
-          <label className="flex items-start gap-2.5 cursor-pointer text-xs leading-[1.6] text-foreground min-h-[44px]">
-            <Checkbox
-              checked={acceptTos}
-              onCheckedChange={setAcceptTos}
-              required
-              className="mt-0.5"
-            />
-            <span>
-              {t.auth.acceptTos}{" "}
-              <Link href="/terms" className="text-primary underline">
-                {t.footer.terms}
-              </Link>{" "}
-              /{" "}
-              <Link href="/privacy" className="text-primary underline">
-                {t.footer.privacy}
-              </Link>
-              <span className="ml-0.5 font-bold text-destructive" aria-hidden="true">
-                *
+          <div>
+            <label className="flex items-start gap-2.5 cursor-pointer text-xs leading-[1.6] text-foreground min-h-[44px]">
+              <Checkbox
+                checked={acceptTos}
+                onCheckedChange={(checked) => {
+                  setAcceptTos(checked);
+                  if (fieldErrors.tos) {
+                    setFieldErrors((prev) => ({ ...prev, tos: undefined }));
+                  }
+                }}
+                className="mt-0.5"
+              />
+              <span>
+                {t.auth.acceptTos}{" "}
+                <Link href="/terms" className="text-primary underline">
+                  {t.footer.terms}
+                </Link>{" "}
+                /{" "}
+                <Link href="/privacy" className="text-primary underline">
+                  {t.footer.privacy}
+                </Link>
+                <span className="ml-0.5 font-bold text-destructive" aria-hidden="true">
+                  *
+                </span>
               </span>
-            </span>
-          </label>
+            </label>
+            <FieldError message={fieldErrors.tos} className="mt-0.5" />
+          </div>
 
           {error && (
             <Alert variant="destructive">

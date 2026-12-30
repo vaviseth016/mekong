@@ -5,7 +5,7 @@ import { FormEvent, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { FieldError, Input, Label } from "@/components/ui/input";
 import { ApiClientError, authPost } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 
@@ -15,13 +15,26 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setEmailError(t.validation.required);
+      window.document.getElementById("fp-email")?.focus();
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setEmailError(t.validation.invalidEmail);
+      window.document.getElementById("fp-email")?.focus();
+      return;
+    }
+    setEmailError(null);
     setLoading(true);
     setError(null);
     try {
-      await authPost("forgot-password", { email: email.trim() });
+      await authPost("forgot-password", { email: trimmed });
       setSent(true);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Request failed.");
@@ -46,6 +59,7 @@ export default function ForgotPasswordPage() {
       ) : (
         <form
           onSubmit={handleSubmit}
+          noValidate
           className="rounded-card border border-border bg-card p-5 shadow-card space-y-4"
         >
           <div>
@@ -54,9 +68,13 @@ export default function ForgotPasswordPage() {
               id="fp-email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
+              invalid={Boolean(emailError)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (emailError) setEmailError(null);
+              }}
             />
+            <FieldError message={emailError} />
           </div>
           {error && (
             <Alert variant="destructive">

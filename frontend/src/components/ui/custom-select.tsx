@@ -26,6 +26,7 @@ export interface CustomSelectProps {
   searchable?: boolean;
   disabled?: boolean;
   required?: boolean;
+  invalid?: boolean;
   "aria-label"?: string;
   triggerClassName?: string;
   dropdownClassName?: string;
@@ -50,6 +51,7 @@ export function CustomSelect({
   searchable = false,
   disabled = false,
   required = false,
+  invalid = false,
   "aria-label": ariaLabel,
   triggerClassName,
   dropdownClassName,
@@ -246,6 +248,7 @@ export function CustomSelect({
         aria-haspopup="listbox"
         aria-controls={open ? listboxId : undefined}
         aria-required={required ? "true" : undefined}
+        aria-invalid={invalid ? "true" : undefined}
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={() => (open ? closeDropdown(false) : openDropdown())}
@@ -253,6 +256,7 @@ export function CustomSelect({
           variant === "default"
             ? "flex min-h-[44px] w-full items-center justify-between gap-2 rounded-btn border border-border-strong bg-card px-3.5 py-2 text-left text-[15px] leading-[1.6] text-foreground transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
             : "flex min-h-[44px] items-center justify-between gap-1.5 bg-transparent px-1.5 text-left text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+          invalid && "border-destructive focus-visible:ring-destructive",
           triggerClassName
         )}
       >

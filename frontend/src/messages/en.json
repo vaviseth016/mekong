@@ -436,6 +436,10 @@
     "catCreated": "Category created!",
     "catUpdated": "Category updated!",
     "catToggleActive": "Toggle",
+    "catDisableBtn": "Disable",
+    "catEnableBtn": "Enable",
+    "catNewBtn": "Add category",
+    "catSearchPlaceholder": "Search categories...",
     "catListingsCount": "listings",
     "catInactiveBadge": "Disabled"
   },
@@ -561,5 +565,52 @@
       "fair_price": "Fair price",
       "friendly_seller": "Friendly seller"
     }
+  },
+  "validation": {
+    "required": "Please fill out this field.",
+    "invalidEmail": "Please enter a valid email address.",
+    "passwordMin": "Password must be at least 8 characters."
+  },
+  "confirm": {
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "deleteListingTitle": "Delete this listing?",
+    "deleteListingDesc": "This listing will be removed from the marketplace.",
+    "blockChatTitle": "Block this conversation?",
+    "removePhotoTitle": "Remove profile photo?",
+    "removePhotoDesc": "Your avatar will revert to your default initials.",
+    "deleteSavedSearchTitle": "Delete saved search?",
+    "deleteSavedSearchDesc": "This saved search shortcut will be removed.",
+    "deletePasskeyTitle": "Delete this Passkey?",
+    "deletePasskeyDesc": "You will no longer be able to sign in with this Passkey.",
+    "suspendUserTitle": "Suspend this user?",
+    "suspendUserDesc": "This user will lose access to their account and listings.",
+    "unsuspendUserTitle": "Restore this user account?",
+    "unsuspendUserDesc": "This user will regain access to their account.",
+    "changeRoleTitle": "Change user role?",
+    "changeRoleDesc": "Are you sure you want to change this user's role to {role}?",
+    "removeListingTitle": "Remove this listing?",
+    "removeListingDesc": "This listing will be removed from public view.",
+    "hideListingTitle": "Hide this listing?",
+    "hideListingDesc": "This listing will be hidden until restored by an admin.",
+    "disableCatTitle": "Disable this category?",
+    "disableCatDesc": "Sellers will no longer be able to pick this category for new listings.",
+    "enableCatTitle": "Enable this category?",
+    "enableCatDesc": "This category will become visible across the marketplace again.",
+    "removeBlockTitle": "Remove from blocklist?",
+    "removeBlockDesc": "This identifier will be allowed again."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "subtitle": "The link may be broken, or this listing may have been sold or removed.",
+    "backHome": "Back to home",
+    "browseListings": "Browse listings",
+    "popularCategories": "Popular categories"
+  },
+  "errorPage": {
+    "title": "Something went wrong",
+    "subtitle": "Sorry! An unexpected error occurred. Please try again.",
+    "retry": "Try again",
+    "backHome": "Back to home"
   }
 }

@@ -9,7 +9,7 @@ import { TelegramLoginWidget } from "@/components/auth/TelegramLoginWidget";
 import { MekongLogo } from "@/components/brand/MekongLogo";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { FieldError, Input, Label } from "@/components/ui/input";
 import { authPost, localizeApiError } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 
@@ -21,13 +21,31 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const nextErrors: { email?: string; password?: string } = {};
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      nextErrors.email = t.validation.required;
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      nextErrors.email = t.validation.invalidEmail;
+    }
+    if (!password) {
+      nextErrors.password = t.validation.required;
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setError(null);
+      window.document.getElementById(nextErrors.email ? "login-email" : "login-password")?.focus();
+      return;
+    }
+    setFieldErrors({});
     setLoading(true);
     setError(null);
     try {
-      await authPost("login", { email: email.trim(), password });
+      await authPost("login", { email: trimmedEmail, password });
       router.push("/me/profile");
       router.refresh();
     } catch (err) {
@@ -46,6 +64,7 @@ export default function LoginPage() {
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="rounded-card border border-border bg-card p-5 shadow-card space-y-4"
       >
         <div>
@@ -55,9 +74,13 @@ export default function LoginPage() {
             type="email"
             autoComplete="email webauthn"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
+            invalid={Boolean(fieldErrors.email)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            }}
           />
+          <FieldError message={fieldErrors.email} />
         </div>
         <div>
           <Label htmlFor="login-password" required>{t.auth.password}</Label>
@@ -67,8 +90,11 @@ export default function LoginPage() {
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
+              invalid={Boolean(fieldErrors.password)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+              }}
               className="pr-12"
             />
             <button
@@ -84,6 +110,7 @@ export default function LoginPage() {
               )}
             </button>
           </div>
+          <FieldError message={fieldErrors.password} />
         </div>
 
         <div className="flex justify-end">

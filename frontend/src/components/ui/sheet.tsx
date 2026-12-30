@@ -31,7 +31,7 @@ const sideClasses: Record<SheetSide, string> = {
   bottom:
     "inset-x-0 bottom-0 max-h-[88vh] rounded-t-2xl border-t border-border pb-[env(safe-area-inset-bottom)]",
   left: "inset-y-0 left-0 h-full w-full max-w-sm border-r border-border",
-  right: "inset-y-0 right-0 h-full w-full max-w-sm border-l border-border",
+  right: "inset-y-0 right-0 h-full w-full max-w-md border-l border-border",
 };
 
 interface SheetContentProps

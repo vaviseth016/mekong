@@ -23,6 +23,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { ChatAvatar } from "@/components/chat/ChatAvatar";
@@ -146,6 +147,7 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
   const [uploadingVoice, setUploadingVoice] = useState(false);
 
   const [reportOpen, setReportOpen] = useState(false);
+  const [blockConfirmOpen, setBlockConfirmOpen] = useState(false);
   const [reportReason, setReportReason] = useState("scam");
   const [reportDetails, setReportDetails] = useState("");
   const [submittingReport, setSubmittingReport] = useState(false);
@@ -670,12 +672,8 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
     await sendText(draft, true);
   }
 
-  async function handleToggleBlock() {
+  async function executeToggleBlock(isCurrentlyBlocked: boolean) {
     if (!activeConv || busyAction) return;
-    const isCurrentlyBlocked = activeConv.status === "blocked";
-    if (!isCurrentlyBlocked && !window.confirm(t.chat.confirmBlock)) {
-      return;
-    }
     setBusyAction(true);
     setError(null);
     try {
@@ -692,6 +690,15 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
     } finally {
       setBusyAction(false);
     }
+  }
+
+  function handleToggleBlock() {
+    if (!activeConv || busyAction) return;
+    if (activeConv.status === "blocked") {
+      void executeToggleBlock(true);
+      return;
+    }
+    setBlockConfirmOpen(true);
   }
 
   async function handleReportSubmit(e: FormEvent) {
@@ -1079,6 +1086,7 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
               {reportOpen && (
                 <form
                   onSubmit={handleReportSubmit}
+                  noValidate
                   className="border-b border-border bg-muted/40 p-3 space-y-2.5 shrink-0"
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1344,7 +1352,7 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
                       ))}
                     </div>
 
-                    <form onSubmit={handleSubmit} className="flex items-end gap-2">
+                    <form onSubmit={handleSubmit} noValidate className="flex items-end gap-2">
                       <Textarea
                         id="chat-input"
                         rows={1}
@@ -1410,6 +1418,23 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
           )}
         </section>
       </div>
+
+      <ConfirmDialog
+        open={blockConfirmOpen}
+        onOpenChange={(open) => {
+          if (!open && !busyAction) setBlockConfirmOpen(false);
+        }}
+        title={t.confirm.blockChatTitle}
+        description={t.chat.confirmBlock}
+        variant="destructive"
+        confirmLabel={t.chat.blockUser}
+        cancelLabel={t.confirm.cancel}
+        loading={busyAction}
+        onConfirm={async () => {
+          await executeToggleBlock(false);
+          setBlockConfirmOpen(false);
+        }}
+      />
     </div>
   );
 }

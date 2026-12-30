@@ -6,7 +6,7 @@ import { FormEvent, Suspense, useEffect, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input, Label } from "@/components/ui/input";
+import { FieldError, Input, Label } from "@/components/ui/input";
 import { ApiClientError, authPost } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 
@@ -18,6 +18,7 @@ function ResetPasswordInner() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pwError, setPwError] = useState<string | null>(null);
 
   useEffect(() => {
     const queryToken = sp.get("token");
@@ -31,6 +32,17 @@ function ResetPasswordInner() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (!newPassword) {
+      setPwError(t.validation.required);
+      window.document.getElementById("rp-pw")?.focus();
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPwError(t.validation.passwordMin);
+      window.document.getElementById("rp-pw")?.focus();
+      return;
+    }
+    setPwError(null);
     setLoading(true);
     setError(null);
     try {
@@ -62,6 +74,7 @@ function ResetPasswordInner() {
       ) : (
         <form
           onSubmit={handleSubmit}
+          noValidate
           className="rounded-card border border-border bg-card p-5 shadow-card space-y-4"
         >
           <div>
@@ -70,10 +83,13 @@ function ResetPasswordInner() {
               id="rp-pw"
               type="password"
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              minLength={8}
-              required
+              invalid={Boolean(pwError)}
+              onChange={(e) => {
+                setNewPassword(e.target.value);
+                if (pwError) setPwError(null);
+              }}
             />
+            <FieldError message={pwError} />
           </div>
           {error && (
             <Alert variant="destructive">

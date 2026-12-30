@@ -187,6 +187,7 @@ export function SellerReviewsSection({
       {!isOwnShop && eligible.length > 0 && (
         <form
           onSubmit={handleSubmit}
+          noValidate
           className="rounded-btn border border-primary/25 bg-chip-bg/40 p-4 space-y-3"
         >
           <div className="flex items-center gap-2 text-sm font-bold text-foreground">

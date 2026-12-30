@@ -15,6 +15,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { BoostModal } from "@/components/listings/BoostModal";
 import { ListingCard } from "@/components/listings/ListingCard";
@@ -51,6 +52,7 @@ export default function MyListingsPage() {
   const [unauth, setUnauth] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ListingCardItem | null>(null);
   const [boostTarget, setBoostTarget] = useState<ListingCardItem | null>(null);
   const [boostOrders, setBoostOrders] = useState<BoostOrderItem[]>([]);
   const requestSeqRef = useRef(0);
@@ -115,9 +117,6 @@ export default function MyListingsPage() {
   }, [items, searchQuery]);
 
   async function doAction(id: string, action: "mark-sold" | "renew" | "delete") {
-    if (action === "delete" && !window.confirm(t.listing.confirmDelete)) {
-      return;
-    }
     setBusyId(id);
     setError(null);
     try {
@@ -326,7 +325,7 @@ export default function MyListingsPage() {
                   size="sm"
                   aria-label={t.listing.delete}
                   disabled={busyId === item.id}
-                  onClick={() => void doAction(item.id, "delete")}
+                  onClick={() => setDeleteTarget(item)}
                   className="text-destructive hover:bg-destructive/10"
                 >
                   <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -403,6 +402,24 @@ export default function MyListingsPage() {
         }}
         onSubmitted={(order) => {
           setBoostOrders((prev) => [order, ...prev]);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !busyId) setDeleteTarget(null);
+        }}
+        title={t.confirm.deleteListingTitle}
+        description={t.confirm.deleteListingDesc}
+        variant="destructive"
+        confirmLabel={t.listing.delete}
+        cancelLabel={t.confirm.cancel}
+        loading={Boolean(deleteTarget && busyId === deleteTarget.id)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await doAction(deleteTarget.id, "delete");
+          setDeleteTarget(null);
         }}
       />
     </div>

@@ -15,6 +15,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input, Label } from "@/components/ui/input";
 import { ApiClientError, bffFetch } from "@/lib/api/client";
 import type { PasskeyItem, PasskeyOptionsResponse } from "@/lib/api/types";
@@ -28,6 +29,7 @@ export function PasskeyManagerCard() {
   const [loadingList, setLoadingList] = useState(true);
   const [registering, setRegistering] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PasskeyItem | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -204,7 +206,7 @@ export function PasskeyManagerCard() {
                 size="sm"
                 aria-label={t.passkey.deleteLabel}
                 disabled={deletingId === pk.id}
-                onClick={() => void handleDelete(pk.id)}
+                onClick={() => setDeleteTarget(pk)}
                 className="min-h-[44px] min-w-[44px] text-destructive hover:bg-destructive/10"
               >
                 <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -213,6 +215,24 @@ export function PasskeyManagerCard() {
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deletingId) setDeleteTarget(null);
+        }}
+        title={t.confirm.deletePasskeyTitle}
+        description={t.confirm.deletePasskeyDesc}
+        variant="destructive"
+        confirmLabel={t.passkey.deleteLabel}
+        cancelLabel={t.confirm.cancel}
+        loading={Boolean(deleteTarget && deletingId === deleteTarget.id)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          await handleDelete(deleteTarget.id);
+          setDeleteTarget(null);
+        }}
+      />
     </section>
   );
 }
