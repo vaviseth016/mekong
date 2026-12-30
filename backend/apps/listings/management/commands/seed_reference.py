@@ -72,6 +72,7 @@ CATEGORIES_DATA = [
             ("cars", "រថយន្ត", "Cars"),
             ("motorcycles", "ម៉ូតូ", "Motorcycles"),
             ("bicycles", "កង់", "Bicycles"),
+            ("auto-parts", "គ្រឿងបន្លាស់យានយន្ត", "Auto Parts & Accessories"),
         ],
     },
     {
@@ -113,6 +114,7 @@ CATEGORIES_DATA = [
             ("mens-fashion", "ម៉ូដបុរស", "Men's Fashion"),
             ("womens-fashion", "ម៉ូដនារី", "Women's Fashion"),
             ("shoes-bags", "ស្បែកជើង និងកាបូប", "Shoes & Bags"),
+            ("watches-jewelry", "នាឡិកា និងគ្រឿងអលង្ការ", "Watches & Jewelry"),
         ],
     },
     {
@@ -133,11 +135,99 @@ CATEGORIES_DATA = [
         ],
     },
     {
+        "slug": "food-drinks",
+        "name_km": "អាហារ និងភេសជ្ជៈ",
+        "name_en": "Food & Drinks",
+        "icon": "utensils",
+        "sort_order": 7,
+        "attribute_schema": {
+            "fields": {
+                "origin": {"type": "string", "max_length": 40},
+                "expiry_info": {"type": "string", "max_length": 40},
+            }
+        },
+        "children": [
+            ("beverages", "ភេសជ្ជៈ", "Beverages"),
+            ("snacks-sweets", "អាហារសម្រន់ និងបង្អែម", "Snacks & Sweets"),
+            ("fresh-produce", "ផលិតផលកសិកម្ម និងស្រស់", "Fresh Produce"),
+        ],
+    },
+    {
+        "slug": "beauty-health",
+        "name_km": "សុខភាព និងសម្រស់",
+        "name_en": "Health & Beauty",
+        "icon": "sparkles",
+        "sort_order": 8,
+        "attribute_schema": {
+            "fields": {
+                "brand": {"type": "string", "max_length": 40},
+                "volume": {"type": "string", "max_length": 30},
+            }
+        },
+        "children": [
+            ("skincare-makeup", "ថែរក្សាស្បែក និងគ្រឿងសម្អាង", "Skincare & Makeup"),
+            ("perfumes", "ទឹកអប់", "Perfumes"),
+            ("supplements", "សុខភាព និងវីតាមីន", "Health & Supplements"),
+        ],
+    },
+    {
+        "slug": "baby-kids",
+        "name_km": "ទារក និងកុមារ",
+        "name_en": "Baby & Kids",
+        "icon": "baby",
+        "sort_order": 9,
+        "attribute_schema": {
+            "fields": {
+                "brand": {"type": "string", "max_length": 40},
+                "age_range": {"type": "string", "max_length": 30},
+            }
+        },
+        "children": [
+            ("baby-gear", "សម្ភារៈទារក", "Baby Gear"),
+            ("kids-toys", "ប្រដាប់ក្មេងលេង", "Toys"),
+            ("kids-clothing", "សម្លៀកបំពាក់កុមារ", "Kids Clothing"),
+        ],
+    },
+    {
+        "slug": "pets",
+        "name_km": "សត្វចិញ្ចឹម",
+        "name_en": "Pets",
+        "icon": "paw-print",
+        "sort_order": 10,
+        "attribute_schema": {
+            "fields": {
+                "breed": {"type": "string", "max_length": 40},
+                "age": {"type": "string", "max_length": 30},
+            }
+        },
+        "children": [
+            ("dogs-cats", "ឆ្កែ និងឆ្មា", "Dogs & Cats"),
+            ("pet-supplies", "ចំណី និងសម្ភារៈសត្វ", "Pet Supplies"),
+        ],
+    },
+    {
+        "slug": "sports-hobbies",
+        "name_km": "កីឡា និងការកម្សាន្ត",
+        "name_en": "Sports & Hobbies",
+        "icon": "dumbbell",
+        "sort_order": 11,
+        "attribute_schema": {
+            "fields": {
+                "brand": {"type": "string", "max_length": 40},
+            }
+        },
+        "children": [
+            ("sports-gear", "សម្ភារៈកីឡា", "Sports Gear"),
+            ("musical-instruments", "ឧបករណ៍ភ្លេង", "Musical Instruments"),
+            ("books-games", "សៀវភៅ និងហ្គេម", "Books & Games"),
+        ],
+    },
+    {
         "slug": "jobs-services",
         "name_km": "ការងារ និងសេវាកម្ម",
         "name_en": "Jobs & Services",
         "icon": "briefcase",
-        "sort_order": 7,
+        "sort_order": 12,
         "attribute_schema": {
             "fields": {
                 "service_area": {"type": "string", "max_length": 60},
@@ -154,7 +244,7 @@ CATEGORIES_DATA = [
         "name_km": "ទំនិញទូទៅ",
         "name_en": "General",
         "icon": "layout-grid",
-        "sort_order": 8,
+        "sort_order": 13,
         "attribute_schema": {"fields": {}},
         "children": [],
     },

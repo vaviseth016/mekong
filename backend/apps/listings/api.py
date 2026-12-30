@@ -8,7 +8,7 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from ninja import Router, Schema
 
-from apps.accounts.auth import AuthBearer, get_optional_user
+from apps.accounts.auth import AuthBearer, get_optional_user, require_admin, require_moderator
 from apps.common.exceptions import NotFoundError, ValidationDomainError
 from apps.common.security import get_trusted_client_ip, hash_ip
 from apps.common.text import normalize_khmer_text
@@ -16,7 +16,14 @@ from apps.search.adapters import SearchQuery, get_search_adapter
 
 from .models import Category, Favorite, Listing, Location
 from .serializers import serialize_category, serialize_listing_card, serialize_listing_detail, serialize_location
-from .services import ContactRevealService, FavoriteService, ListingLifecycleService, SavedSearchService, ViewCountService
+from .services import (
+    CategoryAdminService,
+    ContactRevealService,
+    FavoriteService,
+    ListingLifecycleService,
+    SavedSearchService,
+    ViewCountService,
+)
 
 router = Router()
 
@@ -351,3 +358,68 @@ def create_saved_search(request, payload: SavedSearchIn):
 def delete_saved_search(request, search_id: UUID):
     SavedSearchService.delete(user=request.auth, search_id=search_id)
     return {"deleted": True}
+
+
+class AdminCategoryCreateIn(Schema):
+    name_km: str
+    name_en: str
+    slug: str = ""
+    parent_id: UUID | None = None
+    icon: str = "grid"
+    sort_order: int = 0
+    is_active: bool = True
+
+
+class AdminCategoryPatchIn(Schema):
+    name_km: str | None = None
+    name_en: str | None = None
+    slug: str | None = None
+    parent_id: UUID | None = None
+    clear_parent: bool = False
+    icon: str | None = None
+    sort_order: int | None = None
+    is_active: bool | None = None
+
+
+@router.get("/admin/categories", auth=AuthBearer())
+def admin_list_categories(request):
+    require_moderator(request.auth)
+    return {"items": CategoryAdminService.list_all()}
+
+
+@router.post("/admin/categories", auth=AuthBearer())
+def admin_create_category(request, payload: AdminCategoryCreateIn):
+    require_admin(request.auth)
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    item = CategoryAdminService.create_category(
+        actor=request.auth,
+        name_km=payload.name_km,
+        name_en=payload.name_en,
+        slug=payload.slug,
+        parent_id=payload.parent_id,
+        icon=payload.icon,
+        sort_order=payload.sort_order,
+        is_active=payload.is_active,
+        ip_hash=ip_hash,
+    )
+    return JsonResponse(item, status=201)
+
+
+@router.patch("/admin/categories/{category_id}", auth=AuthBearer())
+def admin_update_category(request, category_id: UUID, payload: AdminCategoryPatchIn):
+    require_admin(request.auth)
+    ip_hash = hash_ip(get_trusted_client_ip(request))
+    item = CategoryAdminService.update_category(
+        actor=request.auth,
+        category_id=category_id,
+        name_km=payload.name_km,
+        name_en=payload.name_en,
+        slug=payload.slug,
+        parent_id=payload.parent_id,
+        clear_parent=payload.clear_parent,
+        icon=payload.icon,
+        sort_order=payload.sort_order,
+        is_active=payload.is_active,
+        ip_hash=ip_hash,
+    )
+    return item

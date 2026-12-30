@@ -26,6 +26,11 @@ export interface CategoryItem {
   };
 }
 
+export interface AdminCategoryItem extends CategoryItem {
+  is_active: boolean;
+  listing_count: number;
+}
+
 export interface LocationItem {
   id: string;
   parent_id: string | null;
@@ -56,6 +61,7 @@ export interface ListingRefTag {
 
 export interface SellerSummary {
   id: string;
+  username?: string | null;
   display_name: string;
   is_verified_contact: boolean;
   is_phone_verified?: boolean;
@@ -134,6 +140,7 @@ export interface SearchSuggestResponse {
 
 export interface PrivateUser {
   id: string;
+  username?: string | null;
   email: string | null;
   telegram_id: number | null;
   role: string;
@@ -153,6 +160,7 @@ export interface PrivateUser {
 
 export interface PublicSellerProfile {
   id: string;
+  username?: string | null;
   display_name: string;
   avatar_url: string;
   default_province_id: string | null;

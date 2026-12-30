@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 import time
 from datetime import datetime, timedelta, timezone as dt_timezone
+from uuid import UUID
 
 import jwt
 from django.conf import settings
@@ -27,7 +29,70 @@ from apps.common.exceptions import (
 from apps.common.security import SlidingWindowRateLimiter, hash_token
 from apps.common.text import normalize_khmer_text
 from apps.common.value_objects import KhmerPhoneE164, TelegramHandle, normalize_email
+from apps.moderation.keyword_trie import scan_prohibited_keywords
 from apps.moderation.services import AuditLogService, BlocklistService
+
+_USERNAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9])$")
+_RESERVED_USERNAMES = frozenset(
+    {
+        "admin",
+        "api",
+        "auth",
+        "login",
+        "register",
+        "logout",
+        "me",
+        "sell",
+        "search",
+        "messages",
+        "settings",
+        "profile",
+        "support",
+        "help",
+        "terms",
+        "privacy",
+        "safety",
+        "official",
+        "mekong",
+        "moderator",
+        "staff",
+        "root",
+        "system",
+        "null",
+        "undefined",
+    }
+)
+
+
+def _normalize_and_validate_username(raw: str) -> str | None:
+    cleaned = raw.strip().lstrip("@").lower()
+    if not cleaned:
+        return None
+    if (
+        not _USERNAME_RE.match(cleaned)
+        or ".." in cleaned
+        or "--" in cleaned
+        or "__" in cleaned
+        or cleaned in _RESERVED_USERNAMES
+    ):
+        raise ValidationDomainError(
+            "Shop handle must be 3-30 lowercase letters, numbers, dots, underscores, or hyphens and cannot be reserved.",
+            code="INVALID_USERNAME",
+        )
+    try:
+        UUID(cleaned)
+        raise ValidationDomainError(
+            "Shop handle cannot be a UUID.",
+            code="INVALID_USERNAME",
+        )
+    except ValueError:
+        pass
+    if scan_prohibited_keywords(cleaned):
+        raise ValidationDomainError(
+            "Shop handle contains prohibited content.",
+            code="INVALID_USERNAME",
+        )
+    return cleaned
 
 from .auth import set_cached_user_state
 from .models import RefreshToken, User, VerificationToken
@@ -515,6 +580,7 @@ class AuthService:
         *,
         user: User,
         display_name: str | None = None,
+        username: str | None = None,
         phone: str | None = None,
         telegram: str | None = None,
         default_province_id=None,
@@ -527,6 +593,12 @@ class AuthService:
                 raise ValidationDomainError("Display name cannot be empty.", code="INVALID_DISPLAY_NAME")
             user.display_name = norm_name
             updates.append("display_name")
+        if username is not None:
+            clean_username = _normalize_and_validate_username(username)
+            if clean_username and User.objects.filter(username=clean_username).exclude(id=user.id).exists():
+                raise ConflictError("This shop handle is already taken.", code="USERNAME_TAKEN")
+            user.username = clean_username
+            updates.append("username")
         if phone is not None:
             norm_phone = KhmerPhoneE164.parse(phone).value if phone.strip() else None
             if norm_phone:
@@ -562,6 +634,7 @@ class AuthService:
         PasskeyCredential.objects.filter(user=user).delete()
         user.token_version += 1
         user.email = None
+        user.username = None
         user.telegram_id = None
         user.phone_e164 = None
         user.telegram_username = None
@@ -584,10 +657,18 @@ class AuthService:
         )
 
     @staticmethod
-    def get_public_seller_profile(seller_id) -> dict:
+    def get_public_seller_profile(seller_ref) -> dict:
         from apps.listings.models import Listing, Location
 
-        user = User.objects.filter(id=seller_id, status=User.Status.ACTIVE).first()
+        ref_str = str(seller_ref).strip()
+        user = None
+        try:
+            parsed_uuid = UUID(ref_str)
+            user = User.objects.filter(id=parsed_uuid, status=User.Status.ACTIVE).first()
+        except ValueError:
+            handle = ref_str.lstrip("@").lower()
+            if handle:
+                user = User.objects.filter(username=handle, status=User.Status.ACTIVE).first()
         if not user:
             raise NotFoundError("Seller not found.")
         active_count = Listing.objects.filter(seller=user, status=Listing.Status.ACTIVE).count()
@@ -601,6 +682,7 @@ class AuthService:
                 province_en = loc.name_en
         return {
             "id": str(user.id),
+            "username": user.username,
             "display_name": user.display_name,
             "avatar_url": user.avatar_url,
             "default_province_id": str(user.default_province_id) if user.default_province_id else None,

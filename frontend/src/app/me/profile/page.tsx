@@ -54,6 +54,7 @@ export default function MyProfilePage() {
   const [loading, setLoading] = useState(true);
 
   const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");
   const [telegram, setTelegram] = useState("");
   const [defaultProvinceId, setDefaultProvinceId] = useState("");
@@ -94,6 +95,7 @@ export default function MyProfilePage() {
         setUser(u);
         setSummary(sum);
         setDisplayName(u.display_name || "");
+        setUsername(u.username || "");
         setPhone(u.phone_e164 || "");
         setTelegram(u.telegram_username || "");
         setDefaultProvinceId(u.default_province_id || "");
@@ -157,6 +159,7 @@ export default function MyProfilePage() {
         method: "PATCH",
         body: JSON.stringify({
           display_name: displayName.trim(),
+          username: username.trim(),
           phone: phone.trim() || null,
           telegram: telegram.trim() || null,
           default_province_id: defaultProvinceId || null,
@@ -417,7 +420,7 @@ export default function MyProfilePage() {
 
           <div className="flex flex-wrap gap-2 sm:justify-end shrink-0">
             <Button asChild variant="outline" size="sm">
-              <Link href={`/u/${user.id}`}>
+              <Link href={`/u/${user.username || user.id}`}>
                 <Store className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>{t.profile.publicShopBtn}</span>
               </Link>
@@ -524,6 +527,24 @@ export default function MyProfilePage() {
                   onChange={(e) => setDisplayName(e.target.value)}
                   required
                 />
+              </div>
+              <div className="sm:col-span-2">
+                <Label htmlFor="prof-username">{t.profile.username}</Label>
+                <Input
+                  id="prof-username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/^@/, ""))}
+                  placeholder={t.profile.usernamePlaceholder}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t.profile.usernameHint}{" "}
+                  <span className="font-semibold text-primary">
+                    /u/{username.trim() || user.id.slice(0, 8)}
+                  </span>
+                </p>
               </div>
               <div>
                 <Label htmlFor="prof-phone">{t.profile.phone}</Label>

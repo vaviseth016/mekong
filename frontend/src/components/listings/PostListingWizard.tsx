@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ShareCard } from "./ShareCard";
+import { CategoryIcon } from "./CategoryIcon";
 import { bffFetch, localizeApiError } from "@/lib/api/client";
 import { compressListingImage } from "@/lib/media/compressImage";
 import type {
@@ -577,6 +578,78 @@ export function PostListingWizard({
 
         {step === 2 && (
           <div className="space-y-4">
+            {!isCategoryLocked && (
+              <div className="space-y-3">
+                <p className="text-sm font-bold text-foreground">
+                  {t.sell.pickMainCategory}
+                </p>
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                  {categories
+                    .filter((c) => !c.parent_id)
+                    .map((root) => {
+                      const activeRootId = selectedCategory?.parent_id || selectedCategory?.id;
+                      const isRootSelected = activeRootId === root.id;
+                      return (
+                        <button
+                          key={root.id}
+                          type="button"
+                          onClick={() => {
+                            setCategoryId(root.id);
+                            setAttributes({});
+                          }}
+                          className={cn(
+                            "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-card border p-2 text-center transition-colors",
+                            isRootSelected
+                              ? "border-primary bg-chip-bg text-chip-fg ring-1 ring-primary"
+                              : "border-border bg-card text-foreground hover:border-primary/60"
+                          )}
+                        >
+                          <CategoryIcon icon={root.icon || root.slug} className="h-5 w-5" />
+                          <span className="line-clamp-2 text-xs font-semibold leading-[1.3]">
+                            {lang === "km" ? root.name_km : root.name_en}
+                          </span>
+                        </button>
+                      );
+                    })}
+                </div>
+
+                {(() => {
+                  const activeRootId = selectedCategory?.parent_id || selectedCategory?.id;
+                  const subs = activeRootId
+                    ? categories.filter((c) => c.parent_id === activeRootId)
+                    : [];
+                  if (subs.length === 0) return null;
+                  return (
+                    <div className="space-y-2 pt-1">
+                      <p className="text-xs font-bold text-muted-foreground">
+                        {t.sell.pickSubCategory}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {subs.map((sub) => (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => {
+                              setCategoryId(sub.id);
+                              setAttributes({});
+                            }}
+                            className={cn(
+                              "inline-flex min-h-[44px] items-center rounded-chip border px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                              categoryId === sub.id
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border bg-card text-foreground hover:border-primary"
+                            )}
+                          >
+                            {lang === "km" ? sub.name_km : sub.name_en}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
             <div>
               <Label htmlFor="sell-category">{t.sell.categoryLabel}</Label>
               <Select

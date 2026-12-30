@@ -66,6 +66,7 @@ def serialize_listing_card(listing: Listing, *, is_favorited: bool = False) -> d
         },
         "seller": {
             "id": str(listing.seller_id),
+            "username": listing.seller.username,
             "display_name": listing.seller.display_name,
             "avatar_url": listing.seller.avatar_url,
             "is_verified_contact": listing.seller.is_verified_contact,
@@ -95,6 +96,7 @@ def serialize_listing_detail(listing: Listing, *, is_favorited: bool = False) ->
             "has_telegram": bool(listing.allow_telegram and listing.seller.telegram_username),
             "seller": {
                 "id": str(listing.seller_id),
+                "username": listing.seller.username,
                 "display_name": listing.seller.display_name,
                 "avatar_url": listing.seller.avatar_url,
                 "is_verified_contact": listing.seller.is_verified_contact,

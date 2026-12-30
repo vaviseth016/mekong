@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { FilterSheet } from "@/components/listings/FilterSheet";
@@ -22,6 +23,29 @@ type SearchParams = Promise<{
   price_type?: string;
   sort?: string;
 }>;
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}): Promise<Metadata> {
+  const [sp, { t }] = await Promise.all([searchParams, getServerI18n()]);
+  const hasFacetParams = Boolean(
+    sp.q ||
+      sp.category ||
+      sp.location ||
+      sp.min_price ||
+      sp.max_price ||
+      sp.condition ||
+      sp.price_type ||
+      (sp.sort && sp.sort !== "newest")
+  );
+  return {
+    title: sp.q ? `${sp.q} — ${t.search.title}` : t.search.title,
+    alternates: { canonical: "/search" },
+    robots: hasFacetParams ? { index: false, follow: true } : undefined,
+  };
+}
 
 export default async function SearchPage({
   searchParams,

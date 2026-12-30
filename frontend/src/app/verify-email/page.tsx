@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,11 +12,18 @@ import { useI18n } from "@/lib/i18n/LanguageProvider";
 function VerifyEmailInner() {
   const { t } = useI18n();
   const sp = useSearchParams();
-  const token = sp.get("token") || "";
+  const tokenRef = useRef(sp.get("token") || "");
+  const startedRef = useRef(false);
   const [status, setStatus] = useState<"loading" | "ok" | "error">("loading");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    if (typeof window !== "undefined" && window.location.search.includes("token=")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    if (startedRef.current) return;
+    startedRef.current = true;
+    const token = tokenRef.current;
     if (!token) {
       setStatus("error");
       setMessage("Missing verification token.");
@@ -33,7 +40,7 @@ function VerifyEmailInner() {
           err instanceof ApiClientError ? err.message : "Verification failed."
         );
       });
-  }, [token, t.profile.verifiedStatus]);
+  }, [t.profile.verifiedStatus]);
 
   return (
     <div className="mx-auto max-w-md space-y-4 py-8 text-center">

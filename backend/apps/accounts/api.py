@@ -31,6 +31,7 @@ def _serialize_private_user(user: User) -> dict:
         "telegram_id": user.telegram_id,
         "role": user.role,
         "display_name": user.display_name,
+        "username": user.username,
         "avatar_url": user.avatar_url,
         "phone_e164": user.phone_e164,
         "telegram_username": user.telegram_username,
@@ -120,6 +121,7 @@ class RefreshIn(Schema):
 
 class UpdateProfileIn(Schema):
     display_name: str | None = None
+    username: str | None = None
     phone: str | None = None
     telegram: str | None = None
     default_province_id: UUID | None = None
@@ -328,6 +330,7 @@ def update_me(request, payload: UpdateProfileIn):
     user = AuthService.update_profile(
         user=request.auth,
         display_name=payload.display_name,
+        username=payload.username,
         phone=payload.phone,
         telegram=payload.telegram,
         default_province_id=payload.default_province_id,
@@ -347,7 +350,7 @@ def delete_me(request, payload: DeleteAccountIn):
 
 
 @router.get("/sellers/{seller_id}")
-def get_seller_profile(request, seller_id: UUID):
+def get_seller_profile(request, seller_id: str):
     return AuthService.get_public_seller_profile(seller_id)
 
 

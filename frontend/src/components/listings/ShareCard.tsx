@@ -9,16 +9,18 @@ import { copyTextWithFallback } from "@/lib/utils";
 interface ShareCardProps {
   title: string;
   canonicalPath: string;
+  shortCode?: string;
 }
 
-export function ShareCard({ title, canonicalPath }: ShareCardProps) {
+export function ShareCard({ title, canonicalPath, shortCode }: ShareCardProps) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
-  const [shareUrl, setShareUrl] = useState(canonicalPath);
+  const sharePath = shortCode ? `/l/${shortCode}` : canonicalPath;
+  const [shareUrl, setShareUrl] = useState(sharePath);
 
   useEffect(() => {
-    setShareUrl(`${window.location.origin}${canonicalPath}`);
-  }, [canonicalPath]);
+    setShareUrl(`${window.location.origin}${sharePath}`);
+  }, [sharePath]);
 
   const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(
     shareUrl

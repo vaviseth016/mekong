@@ -54,6 +54,7 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDv7TimestampedModel):
     tos_accepted_at = models.DateTimeField(null=True, blank=True)
 
     display_name = models.CharField(max_length=120)
+    username = models.CharField(max_length=32, unique=True, null=True, blank=True, db_index=True)
     avatar_url = models.URLField(max_length=500, blank=True, default="")
     phone_e164 = models.CharField(max_length=20, null=True, blank=True, db_index=True)
     phone_verified_at = models.DateTimeField(null=True, blank=True)
@@ -86,6 +87,10 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDv7TimestampedModel):
             self.email = None
         elif self.email:
             self.email = self.email.strip().lower()
+        if self.username == "":
+            self.username = None
+        elif self.username:
+            self.username = self.username.strip().lower()
         return super().save(*args, **kwargs)
 
     def __str__(self) -> str:

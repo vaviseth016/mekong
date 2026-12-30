@@ -48,9 +48,13 @@ export async function generateMetadata({
   return {
     title: `${detail.title} — ${price.primary}`,
     description: detail.description?.slice(0, 160) || detail.title,
+    alternates: {
+      canonical: detail.canonical_path,
+    },
     openGraph: {
       title: `${detail.title} (${price.primary})`,
       description: detail.description?.slice(0, 160) || detail.title,
+      url: detail.canonical_path,
       type: "website",
       images: cover ? [{ url: cover }] : undefined,
     },
@@ -293,7 +297,7 @@ export default async function ListingDetailPage({
                 </div>
               </div>
               <Button asChild variant="outline" size="sm" className="w-full">
-                <Link href={`/u/${detail.seller.id}`}>
+                <Link href={`/u/${detail.seller.username || detail.seller.id}`}>
                   {t.listing.viewProfile}
                 </Link>
               </Button>
@@ -303,6 +307,7 @@ export default async function ListingDetailPage({
           <ShareCard
             title={detail.title}
             canonicalPath={detail.canonical_path}
+            shortCode={detail.short_code}
           />
 
           <div className="flex justify-center">

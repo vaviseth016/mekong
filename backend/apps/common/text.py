@@ -46,6 +46,11 @@ BILINGUAL_ALIAS_GROUPS: tuple[tuple[str, ...], ...] = (
     ("shoes", "sneakers", "ស្បែកជើង"),
     ("furniture", "គ្រឿងសង្ហារិម"),
     ("appliance", "appliances", "ឧបករណ៍ប្រើប្រាស់"),
+    ("food", "drink", "beverage", "beverages", "អាហារ", "ភេសជ្ជៈ"),
+    ("beauty", "skincare", "makeup", "perfume", "សម្រស់", "គ្រឿងសម្អាង", "ទឹកអប់"),
+    ("baby", "kids", "toy", "toys", "ទារក", "កុមារ", "ប្រដាប់ក្មេងលេង"),
+    ("pet", "pets", "dog", "cat", "សត្វចិញ្ចឹម", "ឆ្កែ", "ឆ្មា"),
+    ("sport", "sports", "gym", "កីឡា"),
 )
 
 
@@ -106,14 +111,21 @@ def build_search_text(
     return f"{combined} {aliases}".strip().lower()
 
 
-def make_unicode_slug(title: str, max_length: int = 80) -> str:
-    """Build a Unicode-safe URL slug preserving Khmer characters (A-05)."""
+def make_unicode_slug(title: str, max_length: int = 60) -> str:
+    """Build a Unicode-safe URL slug preserving Khmer characters on clean word boundaries (A-05)."""
     normalized = normalize_khmer_text(title).lower()
     cleaned = _SLUG_STRIP_RE.sub(" ", normalized)
     slug = re.sub(r"[\s_-]+", "-", cleaned).strip("-")
     if not slug:
         return "item"
-    return slug[:max_length].rstrip("-") or "item"
+    if len(slug) > max_length:
+        cut = slug.rfind("-", 0, max_length + 1)
+        if cut >= max_length // 2:
+            slug = slug[:cut]
+        else:
+            slug = slug[:max_length]
+    slug = slug.rstrip("-\u17d2").strip("-")
+    return slug or "item"
 
 
 def generate_short_code(length: int = 8) -> str:

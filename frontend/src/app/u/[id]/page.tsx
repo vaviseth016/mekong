@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { notFound, permanentRedirect } from "next/navigation";
 import { BadgeCheck, Calendar, MapPin, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { UserAvatar } from "@/components/ui/UserAvatar";
@@ -10,21 +11,69 @@ import { formatJoinedDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const [{ lang, t }, seller] = await Promise.all([
+    getServerI18n(),
+    fetchSellerProfileSSR(id),
+  ]);
+  if (!seller) {
+    return { title: "Seller not found" };
+  }
+  const provinceName =
+    lang === "km"
+      ? seller.default_province_km || seller.default_province_en
+      : seller.default_province_en || seller.default_province_km;
+  const description = provinceName
+    ? `${seller.display_name} (${provinceName}) — ${t.brandTagline}`
+    : `${seller.display_name} — ${t.brandTagline}`;
+  const canonical = seller.username
+    ? `/u/${seller.username}`
+    : `/u/${seller.id}`;
+  return {
+    title: seller.display_name,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title: seller.display_name,
+      description,
+      url: canonical,
+      type: "profile",
+      images: seller.avatar_url ? [{ url: seller.avatar_url }] : undefined,
+    },
+  };
+}
+
 export default async function PublicSellerPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [{ lang, t }, seller, feed] = await Promise.all([
+  const [{ lang, t }, seller] = await Promise.all([
     getServerI18n(),
     fetchSellerProfileSSR(id),
-    fetchListingsSSR({ seller_id: id, limit: 20, sort: "newest" }),
   ]);
 
   if (!seller) {
     notFound();
   }
+
+  // Canonical 301 redirect from /u/<uuid> (or wrong casing) to /u/<username>
+  const decodedParam = decodeURIComponent(id).toLowerCase();
+  if (seller.username && decodedParam !== seller.username.toLowerCase()) {
+    permanentRedirect(`/u/${seller.username}`);
+  }
+
+  const feed = await fetchListingsSSR({
+    seller_id: seller.id,
+    limit: 20,
+    sort: "newest",
+  });
 
   const provinceName =
     lang === "km"
@@ -46,6 +95,11 @@ export default async function PublicSellerPage({
               <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">
                 {seller.display_name}
               </h1>
+              {seller.username && (
+                <span className="text-sm font-semibold text-primary">
+                  @{seller.username}
+                </span>
+              )}
               {seller.is_verified_contact && (
                 <Badge variant="verified">
                   <BadgeCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />

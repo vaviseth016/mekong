@@ -38,6 +38,12 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(
+      /\/$/,
+      ""
+    )
+  ),
   title: {
     default: "មេគង្គ (Mekong) — ទីផ្សារទិញ-លក់ទំនុកចិត្តខ្ពស់នៅកម្ពុជា",
     template: "%s | Mekong (មេគង្គ)",

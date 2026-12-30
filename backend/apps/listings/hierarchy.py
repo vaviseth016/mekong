@@ -56,7 +56,7 @@ def get_location_descendants(location_id: str | UUID) -> set[str]:
 
 
 def invalidate_hierarchy_caches() -> None:
-    cache.delete_many([_CAT_MAP_KEY, _LOC_MAP_KEY])
+    cache.delete_many([_CAT_MAP_KEY, _LOC_MAP_KEY, "ref:categories:v1", "ref:locations:v1"])
 
 
 def get_top_level_category_id(category: Category) -> str:

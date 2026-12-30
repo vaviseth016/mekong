@@ -48,9 +48,31 @@ function adminNotFoundResponse(clearCookies = false): NextResponse {
   return res;
 }
 
+function applySecurityHeaders(
+  res: NextResponse,
+  isPrivatePath: boolean,
+  isTokenPath: boolean
+): NextResponse {
+  if (isPrivatePath) {
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+  if (isTokenPath) {
+    res.headers.set("Referrer-Policy", "no-referrer");
+  }
+  return res;
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isTokenPath =
+    pathname === "/verify-email" || pathname === "/reset-password";
+  const isPrivatePath =
+    pathname.startsWith("/me") ||
+    pathname === "/messages" ||
+    pathname.startsWith("/listings/") ||
+    isAdminPath ||
+    isTokenPath;
 
   const requestHeaders = new Headers(req.headers);
   // Defense-in-depth: never trust client-supplied internal header
@@ -115,7 +137,7 @@ export async function middleware(req: NextRequest) {
               maxAge: 30 * 86400,
             });
           }
-          return res;
+          return applySecurityHeaders(res, isPrivatePath, isTokenPath);
         }
       } else if (refreshRes.status === 401 || refreshRes.status === 403) {
         if (isAdminPath) {
@@ -138,7 +160,7 @@ export async function middleware(req: NextRequest) {
           path: "/",
           maxAge: 0,
         });
-        return res;
+        return applySecurityHeaders(res, isPrivatePath, isTokenPath);
       }
     } catch {
       // Timeout (e.g. Render Free cold start) or transient outage must not 504 SSR navigation
@@ -147,7 +169,11 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  return NextResponse.next({ request: { headers: requestHeaders } });
+  return applySecurityHeaders(
+    NextResponse.next({ request: { headers: requestHeaders } }),
+    isPrivatePath,
+    isTokenPath
+  );
 }
 
 export const config = {

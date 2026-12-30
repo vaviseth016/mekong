@@ -31,6 +31,21 @@ def test_khmer_unicode_zwsp_and_digit_normalization():
     assert make_unicode_slug("ដីលក់បន្ទាន់!!!") == "ដីលក់បន្ទាន់"
 
 
+def test_make_unicode_slug_word_boundary_and_khmer_coeng():
+    long_en = "Toyota Prius 2012 Option 4 Pearl White Full Option Clean Car Phnom Penh"
+    slug_en = make_unicode_slug(long_en, max_length=60)
+    assert len(slug_en) <= 60
+    assert slug_en.endswith("phnom") or slug_en.endswith("clean-car") or not slug_en.endswith("-")
+    assert "car-" not in slug_en[-4:]
+    assert not slug_en.endswith("p")
+
+    # Truncating right on a Khmer coeng (\u17d2) must never leave a dangling subscript marker
+    khmer_with_coeng = "ក" * 59 + "\u17d2ខ"
+    slug_km = make_unicode_slug(khmer_with_coeng, max_length=60)
+    assert not slug_km.endswith("\u17d2")
+    assert len(slug_km) == 59
+
+
 def test_bilingual_alias_expansion():
     s1 = build_search_text("Toyota Prius 2010", "White option 4")
     assert "ព្រុស" in s1

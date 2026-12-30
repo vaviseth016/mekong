@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
 import { PostListingWizard } from "@/components/listings/PostListingWizard";
 import {
   fetchCategoriesSSR,
@@ -9,20 +10,28 @@ import {
 
 export const dynamic = "force-dynamic";
 
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
+
 export default async function EditListingPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [categories, locations, user, existing] = await Promise.all([
+  const user = await fetchCurrentUserSSR();
+  if (!user) {
+    redirect("/login");
+  }
+
+  const [categories, locations, existing] = await Promise.all([
     fetchCategoriesSSR(),
     fetchLocationsSSR(),
-    fetchCurrentUserSSR(),
     fetchListingDetailSSR(id),
   ]);
 
-  if (!existing) {
+  if (!existing || existing.seller.id !== user.id) {
     notFound();
   }
 

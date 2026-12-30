@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useState } from "react";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,11 +13,21 @@ import { useI18n } from "@/lib/i18n/LanguageProvider";
 function ResetPasswordInner() {
   const { t } = useI18n();
   const sp = useSearchParams();
-  const token = sp.get("token") || "";
+  const [token, setToken] = useState(() => sp.get("token") || "");
   const [newPassword, setNewPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const queryToken = sp.get("token");
+    if (queryToken) {
+      setToken(queryToken);
+    }
+    if (typeof window !== "undefined" && window.location.search.includes("token=")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [sp]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

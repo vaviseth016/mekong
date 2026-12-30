@@ -1,7 +1,20 @@
 import type { MetadataRoute } from "next";
-import { fetchCategoriesSSR, fetchListingsSSR } from "@/lib/api/server";
+import {
+  fetchCategoriesSSR,
+  fetchListingsSSR,
+  fetchLocationsSSR,
+} from "@/lib/api/server";
 
 export const dynamic = "force-dynamic";
+
+const TOP_PROVINCE_SLUGS = [
+  "phnom-penh",
+  "siem-reap",
+  "preah-sihanouk",
+  "battambang",
+  "kandal",
+  "kampot",
+];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = (
@@ -17,8 +30,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/safety`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
   ];
 
-  const [categories, feed] = await Promise.all([
+  const [categories, locations, feed] = await Promise.all([
     fetchCategoriesSSR(),
+    fetchLocationsSSR(),
     fetchListingsSSR({ limit: 40, sort: "newest" }),
   ]);
 
@@ -29,6 +43,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
+  const rootCategories = categories.filter((c) => !c.parent_id);
+  const topProvinces = TOP_PROVINCE_SLUGS.filter((slug) =>
+    locations.some((loc) => loc.slug === slug)
+  );
+  const catLocationEntries: MetadataRoute.Sitemap = [];
+  for (const cat of rootCategories) {
+    for (const locSlug of topProvinces) {
+      catLocationEntries.push({
+        url: `${siteUrl}/c/${encodeURIComponent(cat.slug)}/${encodeURIComponent(locSlug)}`,
+        lastModified: now,
+        changeFrequency: "daily",
+        priority: 0.75,
+      });
+    }
+  }
+
   const listingEntries: MetadataRoute.Sitemap = feed.items.map((item) => ({
     url: `${siteUrl}${encodeURI(item.canonical_path)}`,
     lastModified: item.published_at ? new Date(item.published_at) : now,
@@ -36,5 +66,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
-  return [...staticEntries, ...categoryEntries, ...listingEntries];
+  return [...staticEntries, ...categoryEntries, ...catLocationEntries, ...listingEntries];
 }

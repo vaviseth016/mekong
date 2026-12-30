@@ -705,3 +705,204 @@ class SavedSearchService:
                 saved.save(update_fields=["last_notified_at", "updated_at"])
                 sent += 1
         return sent
+
+
+class CategoryAdminService:
+    """Super-Admin CRUD service for marketplace categories with cache invalidation & audit logs."""
+
+    @staticmethod
+    def _slugify_ascii(raw: str) -> str:
+        import re
+
+        val = re.sub(r"[^a-z0-9]+", "-", (raw or "").strip().lower()).strip("-")
+        return val[:80].rstrip("-")
+
+    @classmethod
+    def _serialize(cls, cat: Category, listing_count: int = 0) -> dict:
+        return {
+            "id": str(cat.id),
+            "parent_id": str(cat.parent_id) if cat.parent_id else None,
+            "slug": cat.slug,
+            "name_km": cat.name_km,
+            "name_en": cat.name_en,
+            "icon": cat.icon,
+            "sort_order": cat.sort_order,
+            "attribute_schema": cat.attribute_schema or {},
+            "is_active": cat.is_active,
+            "listing_count": listing_count,
+        }
+
+    @classmethod
+    def list_all(cls) -> list[dict]:
+        from django.db.models import Count, Q
+
+        cats = (
+            Category.objects.annotate(
+                active_listing_count=Count(
+                    "listings",
+                    filter=Q(listings__status=Listing.Status.ACTIVE, listings__deleted_at__isnull=True),
+                )
+            )
+            .order_by("sort_order", "name_en")
+        )
+        return [cls._serialize(c, listing_count=c.active_listing_count) for c in cats]
+
+    @classmethod
+    @transaction.atomic
+    def create_category(
+        cls,
+        *,
+        actor,
+        name_km: str,
+        name_en: str,
+        slug: str = "",
+        parent_id=None,
+        icon: str = "grid",
+        sort_order: int = 0,
+        is_active: bool = True,
+        ip_hash: str = "",
+    ) -> dict:
+        import re
+
+        clean_km = normalize_khmer_text(name_km)[:120]
+        clean_en = normalize_khmer_text(name_en)[:120]
+        if not clean_km or not clean_en:
+            raise ValidationDomainError(
+                "Both Khmer and English category names are required.",
+                code="INVALID_CATEGORY_NAME",
+            )
+        clean_slug = cls._slugify_ascii(slug or clean_en)
+        if not clean_slug or not re.match(r"^[a-z0-9]+(?:-[a-z0-9]+)*$", clean_slug):
+            raise ValidationDomainError(
+                "Category slug must contain lowercase letters, numbers, and hyphens only.",
+                code="INVALID_CATEGORY_SLUG",
+            )
+        if Category.objects.filter(slug=clean_slug).exists():
+            raise ConflictError("A category with this slug already exists.", code="CATEGORY_SLUG_TAKEN")
+
+        parent = None
+        if parent_id is not None:
+            parent = Category.objects.filter(id=parent_id).first()
+            if not parent:
+                raise NotFoundError("Parent category not found.")
+            if parent.parent_id is not None:
+                raise ValidationDomainError(
+                    "Subcategories can only be nested under a root category.",
+                    code="INVALID_CATEGORY_PARENT",
+                )
+
+        from .hierarchy import invalidate_hierarchy_caches
+
+        cat = Category.objects.create(
+            parent=parent,
+            slug=clean_slug,
+            name_km=clean_km,
+            name_en=clean_en,
+            icon=(icon or "grid").strip()[:64],
+            sort_order=max(0, min(999, int(sort_order))),
+            is_active=bool(is_active),
+            attribute_schema={"fields": {}},
+        )
+        invalidate_hierarchy_caches()
+        AuditLogService.record(
+            actor=actor,
+            action="admin.category_created",
+            target_type="category",
+            target_id=str(cat.id),
+            metadata={"slug": cat.slug, "parent_id": str(cat.parent_id) if cat.parent_id else None},
+            ip_hash=ip_hash,
+        )
+        return cls._serialize(cat, listing_count=0)
+
+    @classmethod
+    @transaction.atomic
+    def update_category(
+        cls,
+        *,
+        actor,
+        category_id,
+        name_km: str | None = None,
+        name_en: str | None = None,
+        slug: str | None = None,
+        parent_id=None,
+        clear_parent: bool = False,
+        icon: str | None = None,
+        sort_order: int | None = None,
+        is_active: bool | None = None,
+        ip_hash: str = "",
+    ) -> dict:
+        import re
+
+        cat = Category.objects.select_for_update().filter(id=category_id).first()
+        if not cat:
+            raise NotFoundError("Category not found.")
+
+        updates: list[str] = ["updated_at"]
+        if name_km is not None:
+            clean_km = normalize_khmer_text(name_km)[:120]
+            if not clean_km:
+                raise ValidationDomainError("Khmer name cannot be empty.", code="INVALID_CATEGORY_NAME")
+            cat.name_km = clean_km
+            updates.append("name_km")
+        if name_en is not None:
+            clean_en = normalize_khmer_text(name_en)[:120]
+            if not clean_en:
+                raise ValidationDomainError("English name cannot be empty.", code="INVALID_CATEGORY_NAME")
+            cat.name_en = clean_en
+            updates.append("name_en")
+        if slug is not None:
+            clean_slug = cls._slugify_ascii(slug)
+            if not clean_slug or not re.match(r"^[a-z0-9]+(?:-[a-z0-9]+)*$", clean_slug):
+                raise ValidationDomainError(
+                    "Category slug must contain lowercase letters, numbers, and hyphens only.",
+                    code="INVALID_CATEGORY_SLUG",
+                )
+            if Category.objects.filter(slug=clean_slug).exclude(id=cat.id).exists():
+                raise ConflictError("A category with this slug already exists.", code="CATEGORY_SLUG_TAKEN")
+            cat.slug = clean_slug
+            updates.append("slug")
+        if clear_parent:
+            cat.parent = None
+            updates.append("parent")
+        elif parent_id is not None:
+            if str(parent_id) == str(cat.id):
+                raise ValidationDomainError("A category cannot be its own parent.", code="INVALID_CATEGORY_PARENT")
+            if cat.children.exists():
+                raise ValidationDomainError(
+                    "A category with subcategories cannot be moved under another category.",
+                    code="INVALID_CATEGORY_PARENT",
+                )
+            parent = Category.objects.filter(id=parent_id).first()
+            if not parent:
+                raise NotFoundError("Parent category not found.")
+            if parent.parent_id is not None:
+                raise ValidationDomainError(
+                    "Subcategories can only be nested under a root category.",
+                    code="INVALID_CATEGORY_PARENT",
+                )
+            cat.parent = parent
+            updates.append("parent")
+        if icon is not None:
+            cat.icon = (icon.strip() or "grid")[:64]
+            updates.append("icon")
+        if sort_order is not None:
+            cat.sort_order = max(0, min(999, int(sort_order)))
+            updates.append("sort_order")
+        if is_active is not None:
+            cat.is_active = bool(is_active)
+            updates.append("is_active")
+
+        from .hierarchy import invalidate_hierarchy_caches
+
+        cat.save(update_fields=list(dict.fromkeys(updates)))
+        invalidate_hierarchy_caches()
+        AuditLogService.record(
+            actor=actor,
+            action="admin.category_updated",
+            target_type="category",
+            target_id=str(cat.id),
+            metadata={"slug": cat.slug, "is_active": cat.is_active},
+            ip_hash=ip_hash,
+        )
+        count = Listing.objects.filter(category=cat, status=Listing.Status.ACTIVE).count()
+        return cls._serialize(cat, listing_count=count)

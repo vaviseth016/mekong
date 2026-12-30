@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { MapPin } from "lucide-react";
 import { notFound } from "next/navigation";
 import { ListingFeedClient } from "@/components/listings/ListingFeedClient";
 import { FilterSheet } from "@/components/listings/FilterSheet";
@@ -10,6 +12,37 @@ import {
 import { getServerI18n } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const [{ lang, t }, categories] = await Promise.all([
+    getServerI18n(),
+    fetchCategoriesSSR(),
+  ]);
+  const currentCat = categories.find((c) => c.slug === slug);
+  const label = currentCat
+    ? lang === "km"
+      ? currentCat.name_km
+      : currentCat.name_en
+    : slug;
+  const description = `${label} — ${t.brandTagline}`;
+  const canonical = `/c/${slug}`;
+  return {
+    title: label,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title: label,
+      description,
+      url: canonical,
+      type: "website",
+    },
+  };
+}
 
 export default async function CategoryPage({
   params,
@@ -75,6 +108,40 @@ export default async function CategoryPage({
           ))}
         </div>
       )}
+
+      {(() => {
+        const topSlugs = [
+          "phnom-penh",
+          "siem-reap",
+          "preah-sihanouk",
+          "battambang",
+          "kandal",
+          "kampot",
+        ];
+        const quickProvinces = topSlugs
+          .map((s) => locations.find((l) => l.slug === s))
+          .filter((l): l is NonNullable<typeof l> => Boolean(l));
+        if (quickProvinces.length === 0) return null;
+        return (
+          <div className="space-y-2">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              <MapPin className="h-3.5 w-3.5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+              <span>{t.category.browseByProvince}</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {quickProvinces.map((prov) => (
+                <Link
+                  key={prov.id}
+                  href={`/c/${slug}/${prov.slug}`}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-chip border border-border bg-muted/40 px-3 py-1.5 text-xs font-semibold text-foreground hover:border-primary hover:bg-chip-bg"
+                >
+                  <span>{lang === "km" ? prov.name_km : prov.name_en}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-5">
         <div className="hidden lg:block">

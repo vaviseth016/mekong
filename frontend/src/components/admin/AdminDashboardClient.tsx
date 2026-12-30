@@ -9,12 +9,14 @@ import {
   CheckCircle2,
   ClipboardList,
   Flag,
+  FolderTree,
   LayoutDashboard,
   Link2,
   Loader2,
   Mail,
   MessageCircle,
   Package,
+  Pencil,
   RefreshCw,
   Search,
   Send,
@@ -30,10 +32,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { CATEGORY_ICON_OPTIONS, CategoryIcon } from "@/components/listings/CategoryIcon";
 import { bffFetch, localizeApiError } from "@/lib/api/client";
 import type {
   AdminAuditLogItem,
   AdminBlocklistItem,
+  AdminCategoryItem,
   AdminIntegrationsStatus,
   AdminListingItem,
   AdminOverview,
@@ -45,7 +49,14 @@ import type {
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import { cn, formatJoinedDate } from "@/lib/utils";
 
-type AdminTab = "overview" | "users" | "listings" | "reports" | "boosts" | "blocklist";
+type AdminTab =
+  | "overview"
+  | "users"
+  | "listings"
+  | "categories"
+  | "reports"
+  | "boosts"
+  | "blocklist";
 
 interface AdminDashboardClientProps {
   adminUser: PrivateUser;
@@ -87,6 +98,17 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
   const [blockValue, setBlockValue] = useState("");
   const [blockReason, setBlockReason] = useState("");
   const [addingBlock, setAddingBlock] = useState(false);
+
+  const [adminCategories, setAdminCategories] = useState<AdminCategoryItem[]>([]);
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [catNameKm, setCatNameKm] = useState("");
+  const [catNameEn, setCatNameEn] = useState("");
+  const [catSlug, setCatSlug] = useState("");
+  const [catParentId, setCatParentId] = useState("");
+  const [catIcon, setCatIcon] = useState("grid");
+  const [catSortOrder, setCatSortOrder] = useState("0");
+  const [catActive, setCatActive] = useState(true);
+  const [savingCat, setSavingCat] = useState(false);
 
   const loadTab = useCallback(
     async (target: AdminTab) => {
@@ -135,6 +157,9 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
         } else if (target === "blocklist") {
           const res = await bffFetch<{ items: AdminBlocklistItem[] }>("admin/blocklist");
           setBlocklist(res.items || []);
+        } else if (target === "categories") {
+          const res = await bffFetch<{ items: AdminCategoryItem[] }>("admin/categories");
+          setAdminCategories(res.items || []);
         }
       } catch (err) {
         setError(localizeApiError(err, lang, "Failed to load admin data."));
@@ -174,6 +199,85 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
       setError(localizeApiError(err, lang, "Integration action failed."));
     } finally {
       setIntegrationBusy(null);
+    }
+  }
+
+  async function handleSaveCategory(e: FormEvent) {
+    e.preventDefault();
+    setSavingCat(true);
+    setSuccessMsg(null);
+    setError(null);
+    try {
+      const payload = {
+        name_km: catNameKm.trim(),
+        name_en: catNameEn.trim(),
+        slug: catSlug.trim(),
+        icon: catIcon,
+        sort_order: Number.parseInt(catSortOrder, 10) || 0,
+        is_active: catActive,
+        ...(editingCatId
+          ? catParentId
+            ? { parent_id: catParentId }
+            : { clear_parent: true }
+          : { parent_id: catParentId || null }),
+      };
+      if (editingCatId) {
+        await bffFetch(`admin/categories/${editingCatId}`, {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
+        setSuccessMsg(t.admin.catUpdated);
+      } else {
+        await bffFetch("admin/categories", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        setSuccessMsg(t.admin.catCreated);
+      }
+      setEditingCatId(null);
+      setCatNameKm("");
+      setCatNameEn("");
+      setCatSlug("");
+      setCatParentId("");
+      setCatIcon("grid");
+      setCatSortOrder("0");
+      setCatActive(true);
+      await loadTab("categories");
+    } catch (err) {
+      setError(localizeApiError(err, lang, "Could not save category."));
+    } finally {
+      setSavingCat(false);
+    }
+  }
+
+  function startEditCategory(cat: AdminCategoryItem) {
+    setEditingCatId(cat.id);
+    setCatNameKm(cat.name_km);
+    setCatNameEn(cat.name_en);
+    setCatSlug(cat.slug);
+    setCatParentId(cat.parent_id || "");
+    setCatIcon(cat.icon || "grid");
+    setCatSortOrder(String(cat.sort_order ?? 0));
+    setCatActive(cat.is_active);
+    setSuccessMsg(null);
+    setError(null);
+  }
+
+  async function handleToggleCategoryActive(cat: AdminCategoryItem) {
+    setBusyId(cat.id);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await bffFetch(`admin/categories/${cat.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_active: !cat.is_active }),
+      });
+      setSuccessMsg(t.admin.catUpdated);
+      await loadTab("categories");
+    } catch (err) {
+      setError(localizeApiError(err, lang, "Could not update category."));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -343,6 +447,11 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
       key: "blocklist",
       label: t.admin.tabBlocklist,
       icon: <Ban className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />,
+    },
+    {
+      key: "categories",
+      label: t.admin.tabCategories,
+      icon: <FolderTree className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />,
     },
   ];
 
@@ -1175,6 +1284,237 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
               </div>
             ))
           )}
+        </div>
+      ) : tab === "categories" ? (
+        <div className="space-y-5">
+          {isSuperAdmin && (
+            <form
+              onSubmit={handleSaveCategory}
+              className="rounded-card border border-border bg-card p-4 sm:p-5 shadow-card space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                  <CategoryIcon icon={catIcon} className="h-5 w-5 text-primary" />
+                  <span>{editingCatId ? t.admin.catFormEdit : t.admin.catFormCreate}</span>
+                </h2>
+                {editingCatId && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setEditingCatId(null);
+                      setCatNameKm("");
+                      setCatNameEn("");
+                      setCatSlug("");
+                      setCatParentId("");
+                      setCatIcon("grid");
+                      setCatSortOrder("0");
+                      setCatActive(true);
+                    }}
+                  >
+                    {t.admin.catCancelEdit}
+                  </Button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div>
+                  <Label htmlFor="cat-name-km">{t.admin.catNameKm}</Label>
+                  <Input
+                    id="cat-name-km"
+                    value={catNameKm}
+                    onChange={(e) => setCatNameKm(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="cat-name-en">{t.admin.catNameEn}</Label>
+                  <Input
+                    id="cat-name-en"
+                    value={catNameEn}
+                    onChange={(e) => setCatNameEn(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="cat-slug">{t.admin.catSlug}</Label>
+                  <Input
+                    id="cat-slug"
+                    value={catSlug}
+                    onChange={(e) => setCatSlug(e.target.value.toLowerCase())}
+                    placeholder="auto-generated"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="cat-parent">{t.admin.catParent}</Label>
+                  <Select
+                    id="cat-parent"
+                    value={catParentId}
+                    onChange={(e) => setCatParentId(e.target.value)}
+                  >
+                    <option value="">{t.admin.catRootOption}</option>
+                    {adminCategories
+                      .filter((c) => !c.parent_id && c.id !== editingCatId)
+                      .map((root) => (
+                        <option key={root.id} value={root.id}>
+                          {lang === "km" ? root.name_km : root.name_en}
+                        </option>
+                      ))}
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="cat-icon">{t.admin.catIcon}</Label>
+                  <Select
+                    id="cat-icon"
+                    value={catIcon}
+                    onChange={(e) => setCatIcon(e.target.value)}
+                  >
+                    {CATEGORY_ICON_OPTIONS.map((ic) => (
+                      <option key={ic} value={ic}>
+                        {ic}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="cat-sort">{t.admin.catSortOrder}</Label>
+                  <Input
+                    id="cat-sort"
+                    type="number"
+                    min={0}
+                    max={999}
+                    value={catSortOrder}
+                    onChange={(e) => setCatSortOrder(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="inline-flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={catActive}
+                    onChange={(e) => setCatActive(e.target.checked)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span>{t.admin.catActive}</span>
+                </label>
+                <Button type="submit" disabled={savingCat}>
+                  {savingCat && (
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{t.admin.catSave}</span>
+                </Button>
+              </div>
+            </form>
+          )}
+
+          <div className="space-y-3">
+            {adminCategories
+              .filter((c) => !c.parent_id)
+              .map((root) => {
+                const subs = adminCategories.filter((c) => c.parent_id === root.id);
+                return (
+                  <div
+                    key={root.id}
+                    className="rounded-card border border-border bg-card shadow-card overflow-hidden"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 bg-muted/30">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-chip-fg">
+                          <CategoryIcon icon={root.icon || root.slug} className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-foreground">
+                              {root.name_km} ({root.name_en})
+                            </span>
+                            {!root.is_active && (
+                              <Badge variant="muted">{t.admin.catInactiveBadge}</Badge>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            /c/{root.slug} • #{root.sort_order} • {root.listing_count}{" "}
+                            {t.admin.catListingsCount}
+                          </p>
+                        </div>
+                      </div>
+                      {isSuperAdmin && (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => startEditCategory(root)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{t.admin.catFormEdit}</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={busyId === root.id}
+                            onClick={() => void handleToggleCategoryActive(root)}
+                          >
+                            {t.admin.catToggleActive}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+
+                    {subs.length > 0 && (
+                      <div className="divide-y divide-border">
+                        {subs.map((sub) => (
+                          <div
+                            key={sub.id}
+                            className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 pl-10"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-semibold text-foreground">
+                                  {sub.name_km} ({sub.name_en})
+                                </span>
+                                {!sub.is_active && (
+                                  <Badge variant="muted">{t.admin.catInactiveBadge}</Badge>
+                                )}
+                              </div>
+                              <p className="text-xs text-muted-foreground tabular-nums">
+                                /c/{sub.slug} • #{sub.sort_order} • {sub.listing_count}{" "}
+                                {t.admin.catListingsCount}
+                              </p>
+                            </div>
+                            {isSuperAdmin && (
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-label={t.admin.catFormEdit}
+                                  onClick={() => startEditCategory(sub)}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={busyId === sub.id}
+                                  onClick={() => void handleToggleCategoryActive(sub)}
+                                >
+                                  {t.admin.catToggleActive}
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
         </div>
       ) : (
         <div className="space-y-4">

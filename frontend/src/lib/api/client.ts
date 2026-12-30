@@ -133,6 +133,13 @@ const KM_ERROR_BY_CODE: Record<string, string> = {
   PROHIBITED_CONTENT: "សារនេះមានពាក្យដែលត្រូវបានហាមឃាត់ មិនអាចផ្ញើបានទេ។",
   NOT_BLOCKER: "មានតែអ្នកដែលបានបិទការជជែកប៉ុណ្ណោះ ទើបអាចបើកឡើងវិញបាន។",
   INVALID_CURRENT_PASSWORD: "ពាក្យសម្ងាត់បច្ចុប្បន្នមិនត្រឹមត្រូវទេ។",
+  USERNAME_TAKEN: "ឈ្មោះតំណហាង (Shop Handle) នេះត្រូវបានគេប្រើរួចហើយ។ សូមជ្រើសរើសឈ្មោះផ្សេង។",
+  INVALID_USERNAME:
+    "ឈ្មោះតំណហាងមិនត្រឹមត្រូវទេ។ ប្រើអក្សរអង់គ្លេសតូច លេខ ឬ - _ (3-30 តួអក្សរ)។",
+  CATEGORY_SLUG_TAKEN: "Slug ប្រភេទទំនិញនេះមានរួចហើយ។ សូមប្រើ slug ផ្សេង។",
+  INVALID_CATEGORY_SLUG: "Slug ប្រភេទទំនិញត្រូវប្រើអក្សរអង់គ្លេសតូច លេខ និង - ប៉ុណ្ណោះ។",
+  INVALID_CATEGORY_PARENT: "ប្រភេទមេ (Parent Category) មិនត្រឹមត្រូវទេ។",
+  INVALID_CATEGORY_NAME: "សូមបញ្ចូលឈ្មោះប្រភេទទំនិញទាំងភាសាខ្មែរ និងអង់គ្លេស។",
   ADMIN_REQUIRED: "ត្រូវការសិទ្ធិ Super Admin ដើម្បីអនុវត្តសកម្មភាពនេះ។",
   EMAIL_REQUIRED: "គណនីនេះមិនមានអ៊ីមែលទេ។",
   CANNOT_SUSPEND_SELF: "អ្នកមិនអាចផ្អាកគណនីផ្ទាល់ខ្លួនរបស់អ្នកបានទេ។",
