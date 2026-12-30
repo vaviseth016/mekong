@@ -273,9 +273,9 @@
 }
 
 /* =====================================================================
- * Preset 3: Lazada Signature (`data-theme="lazada"`)
- * Deep Indigo (#0F146D) + Magenta logo wave (#FF2FB8) + AA-harmonized
- * Lazada Flame Orange (#C83B07 from #F85606) on #F5F5F5 canvas.
+ * Preset 3: Lazada Signature (`data-theme="lazada"`) — Level 2 Full Vibrancy
+ * Deep Indigo (#0F146D) + Flame-to-Magenta Gradient (#F85606 -> #FF2FB8)
+ * + Vivid Lazada App Orange (#F57224) on #F5F5F5 canvas.
  * ===================================================================== */
 [data-theme="lazada"] {
   --ch-background: var(--primitive-lazada-bg);
@@ -291,9 +291,9 @@
   --ch-primary: var(--primitive-lazada-indigo);
   --ch-primary-hover: var(--primitive-lazada-indigo-deep);
   --ch-primary-foreground: var(--primitive-white);
-  --ch-price: var(--primitive-lazada-orange);
-  --ch-cta: var(--primitive-lazada-orange);
-  --ch-cta-hover: var(--primitive-lazada-orange-hover);
+  --ch-price: 245 114 36;           /* #f57224 */
+  --ch-cta: 248 86 6;               /* #f85606 */
+  --ch-cta-hover: 224 72 0;         /* #e04800 */
   --ch-cta-foreground: var(--primitive-white);
   --ch-accent-gold: var(--primitive-lazada-pink);
   --ch-chip-bg: var(--primitive-lazada-indigo-soft);
@@ -301,7 +301,24 @@
   --ch-promo-soft: var(--primitive-lazada-orange-soft);
   --ch-promo-soft-fg: var(--primitive-lazada-orange-hover);
   --ch-verified: var(--primitive-lazada-green);
-  --ch-ring: var(--primitive-lazada-indigo);
+  --ch-ring: 248 86 6;
+
+  --logo-bg-start: #f85606;
+  --logo-bg-end: #ff2fb8;
+  --logo-fg: #ffffff;
+  --logo-wave: #ffe14d;
+  --cta-bg-image: linear-gradient(135deg, #f85606 0%, #e61e6e 100%);
+  --cta-bg-image-hover: linear-gradient(135deg, #df4800 0%, #c8145d 100%);
+  --search-input-bg: #eff0f5;
+  --search-btn-bg: linear-gradient(135deg, #f85606 0%, #f57224 100%);
+  --search-btn-bg-hover: linear-gradient(135deg, #e04800 0%, #d95d16 100%);
+  --search-btn-fg: #ffffff;
+  --sale-badge-bg: linear-gradient(90deg, #ff2fb8 0%, #f85606 100%);
+  --sale-badge-fg: #ffffff;
+  --sale-chip-bg: #fff0f6;
+  --sale-chip-fg: #c8145d;
+  --sale-chip-border: rgb(255 47 184 / 0.45);
+  --nav-active-color: #f57224;
 }
 
 .dark[data-theme="lazada"] {
@@ -318,17 +335,34 @@
   --ch-primary: var(--primitive-lazada-indigo-300);
   --ch-primary-hover: var(--primitive-lazada-indigo-200);
   --ch-primary-foreground: var(--primitive-lazada-dark-bg);
-  --ch-price: var(--primitive-lazada-price-dark);
-  --ch-cta: var(--primitive-lazada-orange-dark);
-  --ch-cta-hover: var(--primitive-lazada-orange-dark-hover);
-  --ch-cta-foreground: var(--primitive-lazada-dark-bg);
+  --ch-price: 255 133 71;           /* #ff8547 */
+  --ch-cta: 255 107 43;             /* #ff6b2b */
+  --ch-cta-hover: 255 130 77;       /* #ff824d */
+  --ch-cta-foreground: var(--primitive-white);
   --ch-accent-gold: var(--primitive-lazada-indigo);
   --ch-chip-bg: var(--primitive-lazada-dark-muted);
   --ch-chip-fg: var(--primitive-lazada-indigo-100);
   --ch-promo-soft: var(--primitive-lazada-orange-950);
   --ch-promo-soft-fg: var(--primitive-lazada-orange-dark-hover);
   --ch-verified: var(--primitive-emerald-400);
-  --ch-ring: var(--primitive-lazada-indigo-300);
+  --ch-ring: 255 107 43;
+
+  --logo-bg-start: #ff6b2b;
+  --logo-bg-end: #ff4dc4;
+  --logo-fg: #ffffff;
+  --logo-wave: #ffe14d;
+  --cta-bg-image: linear-gradient(135deg, #ff6b2b 0%, #f43f8e 100%);
+  --cta-bg-image-hover: linear-gradient(135deg, #ff824d 0%, #ff5ca3 100%);
+  --search-input-bg: #1e2747;
+  --search-btn-bg: linear-gradient(135deg, #ff6b2b 0%, #f43f8e 100%);
+  --search-btn-bg-hover: linear-gradient(135deg, #ff824d 0%, #ff5ca3 100%);
+  --search-btn-fg: #ffffff;
+  --sale-badge-bg: linear-gradient(90deg, #ff4dc4 0%, #ff6b2b 100%);
+  --sale-badge-fg: #ffffff;
+  --sale-chip-bg: #3b0b24;
+  --sale-chip-fg: #ff8fd8;
+  --sale-chip-border: rgb(255 77 196 / 0.45);
+  --nav-active-color: #ff7a45;
 }
 
 /* CSS Color Aliases — recomputed on every theme/mode scope for direct var(--color-*) usage */
@@ -383,4 +417,27 @@
   --color-destructive-soft-fg: rgb(var(--ch-destructive-soft-fg));
 
   --color-ring: rgb(var(--ch-ring));
+}
+
+/* Theme hook defaults (preserve river-teal & retail-giant behavior 100%) */
+:root,
+.dark,
+[data-theme="retail-giant"],
+.dark[data-theme="retail-giant"] {
+  --logo-bg-start: var(--color-primary);
+  --logo-bg-end: var(--color-primary);
+  --logo-fg: var(--color-primary-foreground);
+  --logo-wave: var(--color-accent-gold);
+  --cta-bg-image: none;
+  --cta-bg-image-hover: none;
+  --search-input-bg: var(--color-card);
+  --search-btn-bg: var(--color-primary);
+  --search-btn-bg-hover: var(--color-primary-hover);
+  --search-btn-fg: var(--color-primary-foreground);
+  --sale-badge-bg: var(--color-destructive);
+  --sale-badge-fg: var(--color-destructive-foreground);
+  --sale-chip-bg: var(--color-destructive-soft);
+  --sale-chip-fg: var(--color-destructive-soft-fg);
+  --sale-chip-border: rgb(var(--ch-destructive) / 0.4);
+  --nav-active-color: var(--color-primary);
 }

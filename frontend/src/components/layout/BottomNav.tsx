@@ -33,7 +33,7 @@ export function BottomNav() {
           href="/"
           className={cn(
             itemBase,
-            isHome ? "text-primary" : "text-muted-foreground hover:text-foreground"
+            isHome ? "nav-active-accent" : "text-muted-foreground hover:text-foreground"
           )}
         >
           <Home className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
@@ -44,7 +44,7 @@ export function BottomNav() {
           href="/search"
           className={cn(
             itemBase,
-            isSearch ? "text-primary" : "text-muted-foreground hover:text-foreground"
+            isSearch ? "nav-active-accent" : "text-muted-foreground hover:text-foreground"
           )}
         >
           <Search className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
@@ -55,7 +55,7 @@ export function BottomNav() {
           href="/sell"
           aria-label={t.nav.sell}
           className={cn(
-            "flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[64px] rounded-btn bg-cta text-cta-foreground hover:bg-cta-hover px-3 py-1.5 text-xs font-bold shadow-sm transition-colors",
+            "flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[64px] rounded-btn bg-cta cta-surface text-cta-foreground hover:bg-cta-hover px-3 py-1.5 text-xs font-bold shadow-sm transition-colors",
             isSell && "ring-2 ring-ring"
           )}
         >
@@ -67,7 +67,7 @@ export function BottomNav() {
           href="/me/favorites"
           className={cn(
             itemBase,
-            isSaved ? "text-primary" : "text-muted-foreground hover:text-foreground"
+            isSaved ? "nav-active-accent" : "text-muted-foreground hover:text-foreground"
           )}
         >
           <Heart className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
@@ -78,7 +78,7 @@ export function BottomNav() {
           href="/me/profile"
           className={cn(
             itemBase,
-            isProfile ? "text-primary" : "text-muted-foreground hover:text-foreground"
+            isProfile ? "nav-active-accent" : "text-muted-foreground hover:text-foreground"
           )}
         >
           <UserIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />

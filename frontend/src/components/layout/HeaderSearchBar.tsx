@@ -167,7 +167,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
     <div ref={wrapperRef} className="relative flex-1 min-w-0">
       <form
         onSubmit={handleSearch}
-        className="flex w-full items-center rounded-btn border border-border-strong bg-card text-foreground overflow-hidden focus-within:ring-2 focus-within:ring-ring"
+        className="flex w-full items-center rounded-btn border border-border-strong search-input-surface text-foreground overflow-hidden focus-within:ring-2 focus-within:ring-ring"
         role="search"
       >
         <div className="relative hidden lg:flex items-center border-r border-border pl-2.5 pr-1 shrink-0">
@@ -250,7 +250,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
         <button
           type="submit"
           aria-label={t.nav.search}
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center bg-primary text-primary-foreground hover:bg-primary-hover transition-colors shrink-0 px-3"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center search-btn-surface transition-opacity hover:opacity-95 shrink-0 px-3"
         >
           <Search className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </button>

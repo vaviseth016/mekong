@@ -108,7 +108,7 @@ export function ListingCard({ listing, showStatusBadge = false }: ListingCardPro
           )}
 
           {hasDiscount && listing.status === "active" && (
-            <span className="absolute bottom-2 left-2 inline-flex items-center rounded-chip bg-destructive px-2 py-0.5 text-xs font-extrabold text-destructive-foreground shadow-sm tabular-nums">
+            <span className="absolute bottom-2 left-2 inline-flex items-center rounded-chip sale-badge-surface px-2 py-0.5 text-xs font-extrabold shadow-sm tabular-nums">
               -{listing.discount_percent}%
             </span>
           )}

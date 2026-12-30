@@ -200,7 +200,7 @@ export default async function ListingDetailPage({
                   </span>
                 )}
                 {hasDiscount && (
-                  <Badge variant="destructive" className="tabular-nums">
+                  <Badge variant="destructive" className="sale-badge-surface border-transparent tabular-nums">
                     -{detail.discount_percent}%
                   </Badge>
                 )}

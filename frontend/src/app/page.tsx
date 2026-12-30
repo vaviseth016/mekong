@@ -51,7 +51,7 @@ export default async function HomePage() {
       >
         <Link
           href="/search?on_sale=true"
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip border border-destructive/40 bg-destructive-soft px-3.5 py-1.5 text-xs font-bold text-destructive-soft-fg shadow-card transition-opacity hover:opacity-85"
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-chip border sale-chip-surface px-3.5 py-1.5 text-xs font-bold shadow-card transition-opacity hover:opacity-85"
         >
           <Percent className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
           <span>{t.home.onSale}</span>
