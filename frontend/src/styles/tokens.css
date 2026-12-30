@@ -70,6 +70,9 @@
   --primitive-navy-soft: 239 246 255;   /* #eff6ff */
   --primitive-flame-cta: 200 55 29;     /* #c8371d */
   --primitive-flame-hover: 154 52 18;   /* #9a3412 */
+  --primitive-coral-700: 168 42 20;     /* #a82a14 */
+  --primitive-coral-400: 251 113 85;    /* #fb7155 */
+  --primitive-coral-300: 255 133 107;   /* #ff856b */
   --primitive-tangerine-price: 194 65 12; /* #c2410c */
   --primitive-orange-300: 253 186 116;  /* #fdba74 */
   --primitive-orange-400: 251 146 60;   /* #fb923c */
@@ -104,15 +107,15 @@
   --ch-primary-foreground: var(--primitive-white);
   --ch-price: var(--primitive-red-600);
 
-  --ch-cta: var(--primitive-amber-700);
-  --ch-cta-hover: var(--primitive-amber-800);
+  --ch-cta: var(--primitive-flame-cta);
+  --ch-cta-hover: var(--primitive-coral-700);
   --ch-cta-foreground: var(--primitive-white);
 
   --ch-accent-gold: var(--primitive-teal-200);
   --ch-chip-bg: var(--primitive-teal-50);
   --ch-chip-fg: var(--primitive-teal-800);
-  --ch-promo-soft: var(--primitive-amber-50);
-  --ch-promo-soft-fg: var(--primitive-amber-800);
+  --ch-promo-soft: var(--primitive-peach-soft);
+  --ch-promo-soft-fg: var(--primitive-coral-700);
 
   --ch-verified: var(--primitive-emerald-700);
   --ch-verified-soft: var(--primitive-emerald-50);
@@ -169,15 +172,15 @@
   --ch-primary-foreground: var(--primitive-teal-950);
   --ch-price: var(--primitive-red-400);
 
-  --ch-cta: var(--primitive-amber-500);
-  --ch-cta-hover: var(--primitive-amber-400);
+  --ch-cta: var(--primitive-coral-400);
+  --ch-cta-hover: var(--primitive-coral-300);
   --ch-cta-foreground: var(--primitive-slate-900);
 
   --ch-accent-gold: var(--primitive-teal-800);
   --ch-chip-bg: var(--primitive-teal-900);
   --ch-chip-fg: var(--primitive-teal-100);
-  --ch-promo-soft: var(--primitive-amber-950);
-  --ch-promo-soft-fg: var(--primitive-amber-300);
+  --ch-promo-soft: var(--primitive-orange-950);
+  --ch-promo-soft-fg: var(--primitive-coral-300);
 
   --ch-verified: var(--primitive-emerald-400);
   --ch-verified-soft: var(--primitive-emerald-900);
