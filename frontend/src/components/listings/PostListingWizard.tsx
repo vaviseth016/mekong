@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -10,13 +10,15 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
+  MapPin,
   Star,
   Trash2,
   Upload,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import { CustomSelect, CustomSelectOption } from "@/components/ui/custom-select";
+import { Input, Label, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ShareCard } from "./ShareCard";
 import { CategoryIcon } from "./CategoryIcon";
@@ -195,6 +197,43 @@ export function PostListingWizard({
     () => groupLocationsByProvince(locations),
     [locations]
   );
+
+  const { locationOptions, locationGroupIcons } = useMemo(() => {
+    const opts: CustomSelectOption[] = [];
+    const icons: Record<string, ReactNode> = {};
+    groupedLocations.forEach(({ province, districts }) => {
+      const provName = lang === "km" ? province.name_km : province.name_en;
+      const pinIcon = (
+        <MapPin className="h-3.5 w-3.5 text-primary shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      );
+      if (districts.length === 0) {
+        opts.push({
+          value: province.id,
+          label: provName,
+          icon: pinIcon,
+          searchText: `${province.name_km} ${province.name_en}`,
+        });
+      } else {
+        icons[provName] = pinIcon;
+        opts.push({
+          value: province.id,
+          label: provName,
+          triggerLabel: provName,
+          group: provName,
+          searchText: `${province.name_km} ${province.name_en}`,
+        });
+        districts.forEach((dist) => {
+          opts.push({
+            value: dist.id,
+            label: lang === "km" ? dist.name_km : dist.name_en,
+            group: provName,
+            searchText: `${dist.name_km} ${dist.name_en} ${province.name_km} ${province.name_en}`,
+          });
+        });
+      }
+    });
+    return { locationOptions: opts, locationGroupIcons: icons };
+  }, [groupedLocations, lang]);
 
   const selectedCategory = useMemo(
     () => categories.find((c) => c.id === categoryId) ?? null,
@@ -381,6 +420,9 @@ export function PostListingWizard({
   }
 
   function validateStep(stepNum: number): string | null {
+    if (stepNum === 1 && images.length === 0) {
+      return t.sell.photoRequired;
+    }
     if (stepNum === 2 && !isCategoryLocked && !categoryId) {
       return t.sell.categoryRequired;
     }
@@ -400,6 +442,9 @@ export function PostListingWizard({
         }
       }
     }
+    if (stepNum === 4 && !locationId) {
+      return t.sell.locationRequired;
+    }
     return null;
   }
 
@@ -417,6 +462,12 @@ export function PostListingWizard({
     e.preventDefault();
     setError(null);
 
+    const step1Err = validateStep(1);
+    if (step1Err) {
+      setStep(1);
+      setError(step1Err);
+      return;
+    }
     const step2Err = validateStep(2);
     if (step2Err) {
       setStep(2);
@@ -427,6 +478,12 @@ export function PostListingWizard({
     if (step3Err) {
       setStep(3);
       setError(step3Err);
+      return;
+    }
+    const step4Err = validateStep(4);
+    if (step4Err) {
+      setStep(4);
+      setError(step4Err);
       return;
     }
     if (!allowPhone && !allowTelegram) {
@@ -543,12 +600,32 @@ export function PostListingWizard({
         onSubmit={handleSubmit}
         className="rounded-card border border-border bg-card p-4 sm:p-6 shadow-card space-y-5"
       >
+        <p className="text-xs text-muted-foreground">{t.sell.requiredHint}</p>
         {step === 1 && (
           <div className="space-y-4">
-            <Label htmlFor="photo-upload">{t.sell.uploadHint}</Label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="photo-upload" required className="mb-0 flex-1">
+                {t.sell.uploadHint}
+              </Label>
+              <div className="flex items-center gap-2 shrink-0">
+                {images.length === 0 && (
+                  <span className="rounded-chip border border-warning-border/60 bg-warning-bg px-2 py-0.5 text-[11px] font-semibold text-warning-fg">
+                    {t.sell.photoRequiredBadge}
+                  </span>
+                )}
+                <span className="rounded-chip bg-muted px-2 py-0.5 text-xs font-bold text-foreground tabular-nums">
+                  {images.length}/8
+                </span>
+              </div>
+            </div>
             <label
               htmlFor="photo-upload"
-              className="flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed border-border-strong bg-muted/40 px-4 py-6 text-center hover:border-primary transition-colors"
+              className={cn(
+                "flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed bg-muted/40 px-4 py-6 text-center hover:border-primary transition-colors",
+                error === t.sell.photoRequired && images.length === 0
+                  ? "border-destructive bg-destructive-soft/40"
+                  : "border-border-strong"
+              )}
             >
               {uploading ? (
                 <Loader2 className="h-6 w-6 animate-spin text-primary" strokeWidth={1.75} aria-hidden="true" />
@@ -625,6 +702,9 @@ export function PostListingWizard({
               <div className="space-y-3">
                 <p className="text-sm font-bold text-foreground">
                   {t.sell.pickMainCategory}
+                  <span className="ml-0.5 font-bold text-destructive" aria-hidden="true">
+                    *
+                  </span>
                 </p>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                   {groupedCategories.map(({ root }) => {
@@ -728,25 +808,25 @@ export function PostListingWizard({
                       : spec.label_en || key;
                   return (
                     <div key={key}>
-                      <Label htmlFor={`attr-${key}`}>{label}</Label>
+                      <Label htmlFor={`attr-${key}`}>
+                        {label}
+                      </Label>
                       {spec.type === "enum" && spec.choices ? (
-                        <Select
+                        <CustomSelect
                           id={`attr-${key}`}
                           value={attributes[key] || ""}
-                          onChange={(e) =>
+                          onValueChange={(val) =>
                             setAttributes((prev) => ({
                               ...prev,
-                              [key]: e.target.value,
+                              [key]: val,
                             }))
                           }
-                        >
-                          <option value="">—</option>
-                          {spec.choices.map((ch) => (
-                            <option key={ch} value={ch}>
-                              {ch}
-                            </option>
-                          ))}
-                        </Select>
+                          placeholder="—"
+                          options={[
+                            { value: "", label: "—" },
+                            ...spec.choices.map((ch) => ({ value: ch, label: ch })),
+                          ]}
+                        />
                       ) : (
                         <Input
                           id={`attr-${key}`}
@@ -780,7 +860,7 @@ export function PostListingWizard({
         {step === 3 && (
           <div className="space-y-4">
             <div>
-              <Label htmlFor="sell-title">{t.sell.titleLabel}</Label>
+              <Label htmlFor="sell-title" required>{t.sell.titleLabel}</Label>
               <Input
                 id="sell-title"
                 value={title}
@@ -804,31 +884,39 @@ export function PostListingWizard({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-1">
-                <Label htmlFor="sell-price-type">{t.sell.priceTypeLabel}</Label>
-                <Select
+                <Label htmlFor="sell-price-type" required>{t.sell.priceTypeLabel}</Label>
+                <CustomSelect
                   id="sell-price-type"
                   value={priceType}
-                  onChange={(e) => setPriceType(e.target.value as PriceType)}
-                >
-                  <option value="fixed">{t.listing.fixed}</option>
-                  <option value="negotiable">{t.listing.negotiable}</option>
-                  <option value="free">{t.listing.free}</option>
-                </Select>
+                  onValueChange={(val) => setPriceType(val as PriceType)}
+                  required
+                  options={[
+                    { value: "fixed", label: t.listing.fixed },
+                    { value: "negotiable", label: t.listing.negotiable },
+                    { value: "free", label: t.listing.free },
+                  ]}
+                />
               </div>
               <div className="sm:col-span-1">
-                <Label htmlFor="sell-currency">{t.sell.currencyLabel}</Label>
-                <Select
+                <Label htmlFor="sell-currency" required={priceType !== "free"}>
+                  {t.sell.currencyLabel}
+                </Label>
+                <CustomSelect
                   id="sell-currency"
                   value={currency}
-                  onChange={(e) => setCurrency(e.target.value as Currency)}
+                  onValueChange={(val) => setCurrency(val as Currency)}
                   disabled={priceType === "free"}
-                >
-                  <option value="USD">USD ($)</option>
-                  <option value="KHR">KHR (៛)</option>
-                </Select>
+                  required={priceType !== "free"}
+                  options={[
+                    { value: "USD", label: "USD ($)" },
+                    { value: "KHR", label: "KHR (៛)" },
+                  ]}
+                />
               </div>
               <div className="sm:col-span-1">
-                <Label htmlFor="sell-price">{t.sell.priceLabel}</Label>
+                <Label htmlFor="sell-price" required={priceType !== "free"}>
+                  {t.sell.priceLabel}
+                </Label>
                 <Input
                   id="sell-price"
                   type="text"
@@ -893,20 +981,20 @@ export function PostListingWizard({
             )}
 
             <div>
-              <Label htmlFor="sell-condition">{t.sell.conditionLabel}</Label>
-              <Select
+              <Label htmlFor="sell-condition" required>{t.sell.conditionLabel}</Label>
+              <CustomSelect
                 id="sell-condition"
                 value={condition}
-                onChange={(e) =>
-                  setCondition(e.target.value as ListingCondition)
-                }
-              >
-                <option value="new">{t.search.conditionNew}</option>
-                <option value="like_new">{t.search.conditionLikeNew}</option>
-                <option value="used">{t.search.conditionUsed}</option>
-                <option value="refurbished">{t.search.conditionRefurbished}</option>
-                <option value="for_parts">{t.search.conditionForParts}</option>
-              </Select>
+                onValueChange={(val) => setCondition(val as ListingCondition)}
+                required
+                options={[
+                  { value: "new", label: t.search.conditionNew },
+                  { value: "like_new", label: t.search.conditionLikeNew },
+                  { value: "used", label: t.search.conditionUsed },
+                  { value: "refurbished", label: t.search.conditionRefurbished },
+                  { value: "for_parts", label: t.search.conditionForParts },
+                ]}
+              />
             </div>
           </div>
         )}
@@ -914,38 +1002,28 @@ export function PostListingWizard({
         {step === 4 && (
           <div className="space-y-4">
             <div>
-              <Label htmlFor="sell-location">{t.sell.locationLabel}</Label>
-              <Select
+              <Label htmlFor="sell-location" required>{t.sell.locationLabel}</Label>
+              <CustomSelect
                 id="sell-location"
                 value={locationId}
-                onChange={(e) => setLocationId(e.target.value)}
+                onValueChange={setLocationId}
                 required
-              >
-                <option value="">—</option>
-                {groupedLocations.map(({ province, districts }) => {
-                  const provName = lang === "km" ? province.name_km : province.name_en;
-                  if (districts.length === 0) {
-                    return (
-                      <option key={province.id} value={province.id}>
-                        {provName}
-                      </option>
-                    );
-                  }
-                  return (
-                    <optgroup key={province.id} label={provName}>
-                      <option value={province.id}>{provName}</option>
-                      {districts.map((dist) => (
-                        <option key={dist.id} value={dist.id}>
-                          {lang === "km" ? dist.name_km : dist.name_en}
-                        </option>
-                      ))}
-                    </optgroup>
-                  );
-                })}
-              </Select>
+                searchable
+                placeholder="—"
+                searchPlaceholder={t.search.selectSearchPlaceholder}
+                emptyText={t.search.selectNoMatch}
+                groupIcons={locationGroupIcons}
+                options={locationOptions}
+              />
             </div>
 
             <div className="space-y-3 rounded-card border border-border bg-muted/40 p-4">
+              <p className="text-xs font-bold text-foreground">
+                {t.sell.stepContact}
+                <span className="ml-0.5 font-bold text-destructive" aria-hidden="true">
+                  *
+                </span>
+              </p>
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <Label htmlFor="switch-phone" className="mb-0">

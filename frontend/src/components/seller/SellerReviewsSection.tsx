@@ -5,7 +5,8 @@ import { Loader2, MessageCircle, ShieldCheck, Star } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Label, Select, Textarea } from "@/components/ui/input";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { Label, Textarea } from "@/components/ui/input";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { bffFetch, localizeApiError } from "@/lib/api/client";
 import type {
@@ -195,23 +196,22 @@ export function SellerReviewsSection({
 
           {eligible.length > 1 && (
             <div>
-              <Label htmlFor="review-conv-select">{t.trust.selectChatLabel}</Label>
-              <Select
+              <Label htmlFor="review-conv-select" required>{t.trust.selectChatLabel}</Label>
+              <CustomSelect
                 id="review-conv-select"
                 value={selectedConvId}
-                onChange={(e) => setSelectedConvId(e.target.value)}
-              >
-                {eligible.map((c) => (
-                  <option key={c.conversation_id} value={c.conversation_id}>
-                    {c.listing_title || t.chat.deletedListing}
-                  </option>
-                ))}
-              </Select>
+                onValueChange={setSelectedConvId}
+                required
+                options={eligible.map((c) => ({
+                  value: c.conversation_id,
+                  label: c.listing_title || t.chat.deletedListing,
+                }))}
+              />
             </div>
           )}
 
           <div>
-            <Label>{t.trust.ratingLabel}</Label>
+            <Label required>{t.trust.ratingLabel}</Label>
             <div className="flex items-center gap-1">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button

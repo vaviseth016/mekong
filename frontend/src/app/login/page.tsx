@@ -49,7 +49,7 @@ export default function LoginPage() {
         className="rounded-card border border-border bg-card p-5 shadow-card space-y-4"
       >
         <div>
-          <Label htmlFor="login-email">{t.auth.email}</Label>
+          <Label htmlFor="login-email" required>{t.auth.email}</Label>
           <Input
             id="login-email"
             type="email"
@@ -60,7 +60,7 @@ export default function LoginPage() {
           />
         </div>
         <div>
-          <Label htmlFor="login-password">{t.auth.password}</Label>
+          <Label htmlFor="login-password" required>{t.auth.password}</Label>
           <div className="relative">
             <Input
               id="login-password"

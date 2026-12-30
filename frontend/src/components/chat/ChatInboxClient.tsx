@@ -23,7 +23,8 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { Input, Label, Textarea } from "@/components/ui/input";
 import { ChatAvatar } from "@/components/chat/ChatAvatar";
 import { dispatchChatUnreadRefresh } from "@/components/chat/ChatUnreadBadge";
 import { VoiceMessageBubble } from "@/components/chat/VoiceMessageBubble";
@@ -1095,18 +1096,20 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <Label htmlFor="chat-report-reason">{t.report.reasonLabel}</Label>
-                      <Select
+                      <Label htmlFor="chat-report-reason" required>{t.report.reasonLabel}</Label>
+                      <CustomSelect
                         id="chat-report-reason"
                         value={reportReason}
-                        onChange={(e) => setReportReason(e.target.value)}
-                      >
-                        <option value="scam">{t.report.reasons.scam}</option>
-                        <option value="prohibited_item">{t.report.reasons.prohibited_item}</option>
-                        <option value="duplicate_spam">{t.report.reasons.duplicate_spam}</option>
-                        <option value="fake_price">{t.report.reasons.fake_price}</option>
-                        <option value="other">{t.report.reasons.other}</option>
-                      </Select>
+                        onValueChange={setReportReason}
+                        required
+                        options={[
+                          { value: "scam", label: t.report.reasons.scam },
+                          { value: "prohibited_item", label: t.report.reasons.prohibited_item },
+                          { value: "duplicate_spam", label: t.report.reasons.duplicate_spam },
+                          { value: "fake_price", label: t.report.reasons.fake_price },
+                          { value: "other", label: t.report.reasons.other },
+                        ]}
+                      />
                     </div>
                     <div>
                       <Label htmlFor="chat-report-details">{t.report.detailsLabel}</Label>

@@ -49,7 +49,7 @@ export default function ForgotPasswordPage() {
           className="rounded-card border border-border bg-card p-5 shadow-card space-y-4"
         >
           <div>
-            <Label htmlFor="fp-email">{t.auth.email}</Label>
+            <Label htmlFor="fp-email" required>{t.auth.email}</Label>
             <Input
               id="fp-email"
               type="email"

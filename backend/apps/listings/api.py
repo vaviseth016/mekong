@@ -253,6 +253,7 @@ def create_listing(request, payload: ListingCreateIn):
         attributes=payload.attributes,
         image_ids=payload.image_ids,
         publish=payload.publish,
+        require_images=True,
         ip_hash=ip_hash,
     )
     listing = Listing.objects.select_related("category", "location", "seller").prefetch_related("images").get(id=listing.id)
@@ -268,6 +269,7 @@ def update_listing(request, slug_or_id: str, payload: ListingPatchIn):
         owner=request.auth,
         listing_id=listing_id,
         data=data,
+        require_images=True,
         ip_hash=ip_hash,
     )
     listing = Listing.objects.select_related("category", "location", "seller").prefetch_related("images").get(id=listing.id)

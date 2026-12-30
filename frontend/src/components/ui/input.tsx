@@ -47,17 +47,27 @@ export const Select = React.forwardRef<
 ));
 Select.displayName = "Select";
 
-export const Label = React.forwardRef<
-  HTMLLabelElement,
-  React.LabelHTMLAttributes<HTMLLabelElement>
->(({ className, ...props }, ref) => (
-  <label
-    ref={ref}
-    className={cn(
-      "block text-[14px] font-semibold leading-[1.55] text-foreground mb-1.5",
-      className
-    )}
-    {...props}
-  />
-));
+export interface LabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> {
+  required?: boolean;
+}
+
+export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
+  ({ className, required, children, ...props }, ref) => (
+    <label
+      ref={ref}
+      className={cn(
+        "block text-[14px] font-semibold leading-[1.55] text-foreground mb-1.5",
+        className
+      )}
+      {...props}
+    >
+      {children}
+      {required && (
+        <span className="ml-0.5 font-bold text-destructive" aria-hidden="true">
+          *
+        </span>
+      )}
+    </label>
+  )
+);
 Label.displayName = "Label";

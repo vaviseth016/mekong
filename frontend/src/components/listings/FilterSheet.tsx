@@ -1,10 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
+import { MapPin, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select } from "@/components/ui/input";
+import { CustomSelect, CustomSelectOption } from "@/components/ui/custom-select";
+import { Input, Label } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { CategoryIcon } from "./CategoryIcon";
 import {
   Sheet,
   SheetContent,
@@ -81,6 +84,108 @@ function FilterFormFields({
   const groupedCategories = groupCategoriesByParent(categories);
   const groupedLocations = groupLocationsByProvince(locations);
 
+  const { categoryOptions, categoryGroupIcons } = useMemo(() => {
+    const opts: CustomSelectOption[] = [{ value: "", label: t.search.all }];
+    const icons: Record<string, ReactNode> = {};
+    groupedCategories.forEach(({ root, children }) => {
+      const rootName = lang === "km" ? root.name_km : root.name_en;
+      const rootIcon = (
+        <CategoryIcon
+          icon={root.icon || root.slug}
+          className="h-3.5 w-3.5 text-primary shrink-0"
+        />
+      );
+      if (children.length === 0) {
+        opts.push({
+          value: root.slug,
+          label: rootName,
+          icon: rootIcon,
+          searchText: `${root.name_km} ${root.name_en}`,
+        });
+      } else {
+        icons[rootName] = rootIcon;
+        opts.push({
+          value: root.slug,
+          label:
+            lang === "km"
+              ? `ទាំងអស់ក្នុង ${root.name_km}`
+              : `All ${root.name_en}`,
+          triggerLabel: rootName,
+          group: rootName,
+          searchText: `${root.name_km} ${root.name_en}`,
+        });
+        children.forEach((sub) => {
+          opts.push({
+            value: sub.slug,
+            label: lang === "km" ? sub.name_km : sub.name_en,
+            group: rootName,
+            searchText: `${sub.name_km} ${sub.name_en} ${root.name_km} ${root.name_en}`,
+          });
+        });
+      }
+    });
+    return { categoryOptions: opts, categoryGroupIcons: icons };
+  }, [groupedCategories, lang, t.search.all]);
+
+  const { locationOptions, locationGroupIcons } = useMemo(() => {
+    const opts: CustomSelectOption[] = [{ value: "", label: t.header.allLocations }];
+    const icons: Record<string, ReactNode> = {};
+    groupedLocations.forEach(({ province, districts }) => {
+      const provName = lang === "km" ? province.name_km : province.name_en;
+      const pinIcon = (
+        <MapPin className="h-3.5 w-3.5 text-primary shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      );
+      if (districts.length === 0) {
+        opts.push({
+          value: province.slug,
+          label: provName,
+          icon: pinIcon,
+          searchText: `${province.name_km} ${province.name_en}`,
+        });
+      } else {
+        icons[provName] = pinIcon;
+        opts.push({
+          value: province.slug,
+          label: provName,
+          triggerLabel: provName,
+          group: provName,
+          searchText: `${province.name_km} ${province.name_en}`,
+        });
+        districts.forEach((loc) => {
+          opts.push({
+            value: loc.slug,
+            label: lang === "km" ? loc.name_km : loc.name_en,
+            group: provName,
+            searchText: `${loc.name_km} ${loc.name_en} ${province.name_km} ${province.name_en}`,
+          });
+        });
+      }
+    });
+    return { locationOptions: opts, locationGroupIcons: icons };
+  }, [groupedLocations, lang, t.header.allLocations]);
+
+  const priceTypeOptions: CustomSelectOption[] = [
+    { value: "", label: t.search.all },
+    { value: "fixed", label: t.listing.fixed },
+    { value: "negotiable", label: t.listing.negotiable },
+    { value: "free", label: t.listing.free },
+  ];
+
+  const conditionOptions: CustomSelectOption[] = [
+    { value: "", label: t.search.all },
+    { value: "new", label: t.search.conditionNew },
+    { value: "like_new", label: t.search.conditionLikeNew },
+    { value: "used", label: t.search.conditionUsed },
+    { value: "refurbished", label: t.search.conditionRefurbished },
+    { value: "for_parts", label: t.search.conditionForParts },
+  ];
+
+  const sortOptions: CustomSelectOption[] = [
+    { value: "newest", label: t.search.sortNewest },
+    { value: "price_asc", label: t.search.sortPriceAsc },
+    { value: "price_desc", label: t.search.sortPriceDesc },
+  ];
+
   function apply(e: FormEvent) {
     e.preventDefault();
     const qs = new URLSearchParams();
@@ -128,68 +233,32 @@ function FilterFormFields({
 
       <div>
         <Label htmlFor="filter-category">{t.search.category}</Label>
-        <Select
+        <CustomSelect
           id="filter-category"
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          <option value="">{t.search.all}</option>
-          {groupedCategories.map(({ root, children }) => {
-            const rootName = lang === "km" ? root.name_km : root.name_en;
-            if (children.length === 0) {
-              return (
-                <option key={root.id} value={root.slug}>
-                  {rootName}
-                </option>
-              );
-            }
-            return (
-              <optgroup key={root.id} label={rootName}>
-                <option value={root.slug}>
-                  {lang === "km"
-                    ? `ទាំងអស់ក្នុង ${root.name_km}`
-                    : `All ${root.name_en}`}
-                </option>
-                {children.map((sub) => (
-                  <option key={sub.id} value={sub.slug}>
-                    {lang === "km" ? sub.name_km : sub.name_en}
-                  </option>
-                ))}
-              </optgroup>
-            );
-          })}
-        </Select>
+          onValueChange={setCategory}
+          options={categoryOptions}
+          groupIcons={categoryGroupIcons}
+          placeholder={t.search.all}
+          searchPlaceholder={t.search.selectSearchPlaceholder}
+          emptyText={t.search.selectNoMatch}
+          searchable
+        />
       </div>
 
       <div>
         <Label htmlFor="filter-location">{t.search.location}</Label>
-        <Select
+        <CustomSelect
           id="filter-location"
           value={location}
-          onChange={(e) => setLocation(e.target.value)}
-        >
-          <option value="">{t.header.allLocations}</option>
-          {groupedLocations.map(({ province, districts }) => {
-            const provName = lang === "km" ? province.name_km : province.name_en;
-            if (districts.length === 0) {
-              return (
-                <option key={province.id} value={province.slug}>
-                  {provName}
-                </option>
-              );
-            }
-            return (
-              <optgroup key={province.id} label={provName}>
-                <option value={province.slug}>{provName}</option>
-                {districts.map((loc) => (
-                  <option key={loc.id} value={loc.slug}>
-                    {lang === "km" ? loc.name_km : loc.name_en}
-                  </option>
-                ))}
-              </optgroup>
-            );
-          })}
-        </Select>
+          onValueChange={setLocation}
+          options={locationOptions}
+          groupIcons={locationGroupIcons}
+          placeholder={t.header.allLocations}
+          searchPlaceholder={t.search.selectSearchPlaceholder}
+          emptyText={t.search.selectNoMatch}
+          searchable
+        />
       </div>
 
       <div>
@@ -218,60 +287,49 @@ function FilterFormFields({
 
       <div>
         <Label htmlFor="filter-price-type">{t.search.priceType}</Label>
-        <Select
+        <CustomSelect
           id="filter-price-type"
           value={priceType}
-          onChange={(e) => setPriceType(e.target.value)}
-        >
-          <option value="">{t.search.all}</option>
-          <option value="fixed">{t.listing.fixed}</option>
-          <option value="negotiable">{t.listing.negotiable}</option>
-          <option value="free">{t.listing.free}</option>
-        </Select>
+          onValueChange={setPriceType}
+          options={priceTypeOptions}
+          placeholder={t.search.all}
+        />
       </div>
 
       <div>
         <Label htmlFor="filter-condition">{t.search.condition}</Label>
-        <Select
+        <CustomSelect
           id="filter-condition"
           value={condition}
-          onChange={(e) => setCondition(e.target.value)}
-        >
-          <option value="">{t.search.all}</option>
-          <option value="new">{t.search.conditionNew}</option>
-          <option value="like_new">{t.search.conditionLikeNew}</option>
-          <option value="used">{t.search.conditionUsed}</option>
-          <option value="refurbished">{t.search.conditionRefurbished}</option>
-          <option value="for_parts">{t.search.conditionForParts}</option>
-        </Select>
+          onValueChange={setCondition}
+          options={conditionOptions}
+          placeholder={t.search.all}
+        />
       </div>
 
       <div>
         <Label htmlFor="filter-sort">{t.search.sort}</Label>
-        <Select
+        <CustomSelect
           id="filter-sort"
           value={sort}
-          onChange={(e) => setSort(e.target.value)}
-        >
-          <option value="newest">{t.search.sortNewest}</option>
-          <option value="price_asc">{t.search.sortPriceAsc}</option>
-          <option value="price_desc">{t.search.sortPriceDesc}</option>
-        </Select>
+          onValueChange={setSort}
+          options={sortOptions}
+        />
       </div>
 
-      <label
-        htmlFor="filter-on-sale"
-        className="flex min-h-[44px] items-center gap-2.5 rounded-card border border-border bg-muted/30 px-3 py-2 text-sm font-semibold text-foreground cursor-pointer"
-      >
-        <input
+      <div className="flex min-h-[44px] items-center justify-between gap-3 rounded-card border border-border bg-muted/30 px-3.5 py-2">
+        <label
+          htmlFor="filter-on-sale"
+          className="text-sm font-semibold text-foreground cursor-pointer flex-1"
+        >
+          {t.search.onSaleOnly}
+        </label>
+        <Switch
           id="filter-on-sale"
-          type="checkbox"
           checked={onSale}
-          onChange={(e) => setOnSale(e.target.checked)}
-          className="h-4 w-4 accent-destructive"
+          onCheckedChange={setOnSale}
         />
-        <span>{t.search.onSaleOnly}</span>
-      </label>
+      </div>
 
       <div className="flex gap-2 pt-2">
         <Button type="button" variant="outline" onClick={reset} className="flex-1">

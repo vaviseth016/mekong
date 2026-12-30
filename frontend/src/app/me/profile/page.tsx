@@ -27,7 +27,8 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select } from "@/components/ui/input";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { Input, Label } from "@/components/ui/input";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { PasskeyManagerCard } from "@/components/auth/PasskeyManagerCard";
 import { ProfileSkeleton } from "@/components/listings/ListingSkeleton";
@@ -520,7 +521,7 @@ export default function MyProfilePage() {
             <h2 className="text-base font-bold text-foreground">{t.profile.title}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
-                <Label htmlFor="prof-name">{t.profile.displayName}</Label>
+                <Label htmlFor="prof-name" required>{t.profile.displayName}</Label>
                 <Input
                   id="prof-name"
                   value={displayName}
@@ -567,18 +568,23 @@ export default function MyProfilePage() {
               </div>
               <div className="sm:col-span-2">
                 <Label htmlFor="prof-prov">{t.profile.defaultProvince}</Label>
-                <Select
+                <CustomSelect
                   id="prof-prov"
                   value={defaultProvinceId}
-                  onChange={(e) => setDefaultProvinceId(e.target.value)}
-                >
-                  <option value="">—</option>
-                  {locations.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {lang === "km" ? p.name_km : p.name_en}
-                    </option>
-                  ))}
-                </Select>
+                  onValueChange={setDefaultProvinceId}
+                  searchable
+                  placeholder="—"
+                  searchPlaceholder={t.search.selectSearchPlaceholder}
+                  emptyText={t.search.selectNoMatch}
+                  options={[
+                    { value: "", label: "—" },
+                    ...locations.map((p) => ({
+                      value: p.id,
+                      label: lang === "km" ? p.name_km : p.name_en,
+                      searchText: `${p.name_km} ${p.name_en}`,
+                    })),
+                  ]}
+                />
               </div>
             </div>
             <Button type="submit" disabled={saving}>
@@ -616,7 +622,7 @@ export default function MyProfilePage() {
 
               <div className="space-y-3">
                 <div>
-                  <Label htmlFor="cur-pw">{t.profile.currentPassword}</Label>
+                  <Label htmlFor="cur-pw" required>{t.profile.currentPassword}</Label>
                   <Input
                     id="cur-pw"
                     type={showPw ? "text" : "password"}
@@ -628,7 +634,7 @@ export default function MyProfilePage() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <Label htmlFor="new-pw">{t.auth.newPassword}</Label>
+                    <Label htmlFor="new-pw" required>{t.auth.newPassword}</Label>
                     <Input
                       id="new-pw"
                       type={showPw ? "text" : "password"}
@@ -640,7 +646,7 @@ export default function MyProfilePage() {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="confirm-pw">{t.profile.confirmNewPassword}</Label>
+                    <Label htmlFor="confirm-pw" required>{t.profile.confirmNewPassword}</Label>
                     <Input
                       id="confirm-pw"
                       type={showPw ? "text" : "password"}

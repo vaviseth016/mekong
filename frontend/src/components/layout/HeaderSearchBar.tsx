@@ -14,6 +14,7 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
+import { CustomSelect } from "@/components/ui/custom-select";
 import type { LocationItem, SearchSuggestResponse } from "@/lib/api/types";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
 import { formatPriceDisplay } from "@/lib/utils";
@@ -167,7 +168,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
     <div ref={wrapperRef} className="relative flex-1 min-w-0">
       <form
         onSubmit={handleSearch}
-        className="flex w-full items-center rounded-btn border border-border-strong search-input-surface text-foreground overflow-hidden focus-within:ring-2 focus-within:ring-ring"
+        className="flex w-full items-center rounded-btn border border-border-strong search-input-surface text-foreground overflow-visible focus-within:ring-2 focus-within:ring-ring"
         role="search"
       >
         <div className="relative hidden lg:flex items-center border-r border-border pl-2.5 pr-1 shrink-0">
@@ -176,19 +177,27 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
             strokeWidth={1.75}
             aria-hidden="true"
           />
-          <select
+          <CustomSelect
+            variant="ghost"
+            searchable
+            align="left"
             aria-label={t.search.location}
             value={locationSlug}
-            onChange={(e) => setLocationSlug(e.target.value)}
-            className="min-h-[44px] bg-transparent pl-1.5 pr-2 text-sm text-foreground focus:outline-none max-w-[150px] truncate"
-          >
-            <option value="">{t.header.allLocations}</option>
-            {provinces.map((p) => (
-              <option key={p.id} value={p.slug}>
-                {lang === "km" ? p.name_km : p.name_en}
-              </option>
-            ))}
-          </select>
+            onValueChange={setLocationSlug}
+            placeholder={t.header.allLocations}
+            searchPlaceholder={t.search.selectSearchPlaceholder}
+            emptyText={t.search.selectNoMatch}
+            triggerClassName="max-w-[155px]"
+            dropdownClassName="w-[260px]"
+            options={[
+              { value: "", label: t.header.allLocations },
+              ...provinces.map((p) => ({
+                value: p.slug,
+                label: lang === "km" ? p.name_km : p.name_en,
+                searchText: `${p.name_km} ${p.name_en}`,
+              })),
+            ]}
+          />
         </div>
 
         <input
@@ -250,7 +259,7 @@ export function HeaderSearchBar({ locations }: { locations: LocationItem[] }) {
         <button
           type="submit"
           aria-label={t.nav.search}
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center search-btn-surface transition-opacity hover:opacity-95 shrink-0 px-3"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-r-[calc(var(--btn-radius)-1px)] search-btn-surface transition-opacity hover:opacity-95 shrink-0 px-3"
         >
           <Search className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </button>

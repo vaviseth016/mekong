@@ -37,6 +37,28 @@
     font-family: inherit;
   }
 
+  /* Hide native browser search cancel button so custom Lucide X is never duplicated */
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  /* Prevent Chrome/Safari autofill blue/yellow tint in Light & Dark Mode */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill {
+    -webkit-text-fill-color: var(--color-foreground);
+    box-shadow: 0 0 0 1000px var(--color-card) inset;
+    transition: background-color 9999s ease-in-out 0s;
+  }
+
+  ::selection {
+    background-color: rgb(var(--ch-chip-bg));
+    color: rgb(var(--ch-chip-fg));
+  }
+
   *:focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
@@ -104,6 +126,11 @@
 .star-filled {
   fill: var(--star-fill);
   color: var(--star-stroke);
+}
+
+.mekong-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--ch-border-strong) / 0.45) transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {

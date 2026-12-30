@@ -65,7 +65,7 @@ function ResetPasswordInner() {
           className="rounded-card border border-border bg-card p-5 shadow-card space-y-4"
         >
           <div>
-            <Label htmlFor="rp-pw">{t.auth.newPassword}</Label>
+            <Label htmlFor="rp-pw" required>{t.auth.newPassword}</Label>
             <Input
               id="rp-pw"
               type="password"

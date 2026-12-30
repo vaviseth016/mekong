@@ -156,6 +156,9 @@ export function BoostModal({
               <div className="space-y-2">
                 <p className="text-sm font-bold text-foreground">
                   {t.boost.selectPackage}
+                  <span className="ml-0.5 font-bold text-destructive" aria-hidden="true">
+                    *
+                  </span>
                 </p>
                 <div className="grid grid-cols-1 gap-2">
                   {packages.map((pkg) => {
@@ -237,6 +240,9 @@ export function BoostModal({
                   className="block text-sm font-bold text-foreground"
                 >
                   {t.boost.uploadSlipLabel}
+                  <span className="ml-0.5 font-bold text-destructive" aria-hidden="true">
+                    *
+                  </span>
                 </label>
                 <label
                   htmlFor="boost-slip-input"

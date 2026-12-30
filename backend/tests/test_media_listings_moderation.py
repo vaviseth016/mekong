@@ -359,11 +359,15 @@ def test_report_autohide_blocklist_and_immutable_audit_log(make_user, ref_data):
 
 
 @pytest.mark.django_db
-def test_listing_http_create_patch_delete_routes(make_user, ref_data):
+def test_listing_http_create_patch_delete_routes(make_user, make_test_image_bytes, ref_data):
     """Regression test: GET/PATCH/DELETE share /api/v1/listings/{slug_or_id} without 405."""
     import json
 
-    make_user("routes@example.com", password="StrongPassword123!", phone="+85512999111")
+    seller = make_user("routes@example.com", password="StrongPassword123!", phone="+85512999111")
+    img = MediaService.upload_staged_image(
+        uploader=seller,
+        raw_bytes=make_test_image_bytes(size=(500, 500), color=(40, 120, 90)),
+    )
     client = Client()
     login_resp = client.post(
         "/api/v1/auth/login",
@@ -388,6 +392,7 @@ def test_listing_http_create_patch_delete_routes(make_user, ref_data):
                 "condition": "used",
                 "allow_phone": True,
                 "allow_telegram": False,
+                "image_ids": [str(img.id)],
                 "publish": True,
             }
         ),
@@ -409,6 +414,83 @@ def test_listing_http_create_patch_delete_routes(make_user, ref_data):
     del_resp = client.delete(f"/api/v1/listings/{listing_id}", **headers)
     assert del_resp.status_code == 200
     assert del_resp.json() == {"deleted": True}
+
+
+@pytest.mark.django_db
+def test_publish_listing_requires_at_least_one_image(make_user, make_test_image_bytes, ref_data):
+    import json
+
+    seller = make_user("reqimg@example.com", password="StrongPassword123!", phone="+85512888777")
+    img = MediaService.upload_staged_image(
+        uploader=seller,
+        raw_bytes=make_test_image_bytes(size=(500, 500), color=(20, 140, 110)),
+    )
+    client = Client()
+    login_resp = client.post(
+        "/api/v1/auth/login",
+        data=json.dumps({"email": "reqimg@example.com", "password": "StrongPassword123!"}),
+        content_type="application/json",
+    )
+    assert login_resp.status_code == 200
+    headers = {"HTTP_AUTHORIZATION": f"Bearer {login_resp.json()['access_token']}"}
+
+    base_payload = {
+        "category_id": str(ref_data["general"].id),
+        "location_id": str(ref_data["pp"].id),
+        "title": "Mandatory Photo Check Item",
+        "description": "Must include at least one uploaded photo to publish.",
+        "price_amount": "25",
+        "currency": "USD",
+        "price_type": "fixed",
+        "condition": "used",
+        "allow_phone": True,
+        "allow_telegram": False,
+    }
+
+    # Publish without image -> 400 IMAGE_REQUIRED
+    fail_resp = client.post(
+        "/api/v1/listings/",
+        data=json.dumps({**base_payload, "image_ids": [], "publish": True}),
+        content_type="application/json",
+        **headers,
+    )
+    assert fail_resp.status_code == 400
+    assert fail_resp.json()["error"]["code"] == "IMAGE_REQUIRED"
+
+    # Draft without image -> 201 OK
+    draft_resp = client.post(
+        "/api/v1/listings/",
+        data=json.dumps({**base_payload, "image_ids": [], "publish": False}),
+        content_type="application/json",
+        **headers,
+    )
+    assert draft_resp.status_code == 201
+
+    # Active listing with image succeeds, then clearing image_ids via PATCH fails -> 400 IMAGE_REQUIRED
+    ok_resp = client.post(
+        "/api/v1/listings/",
+        data=json.dumps(
+            {
+                **base_payload,
+                "title": "Mandatory Photo Check Item Active",
+                "image_ids": [str(img.id)],
+                "publish": True,
+            }
+        ),
+        content_type="application/json",
+        **headers,
+    )
+    assert ok_resp.status_code == 201
+    active_id = ok_resp.json()["id"]
+
+    patch_clear = client.patch(
+        f"/api/v1/listings/{active_id}",
+        data=json.dumps({"image_ids": []}),
+        content_type="application/json",
+        **headers,
+    )
+    assert patch_clear.status_code == 400
+    assert patch_clear.json()["error"]["code"] == "IMAGE_REQUIRED"
 
 
 @pytest.mark.django_db

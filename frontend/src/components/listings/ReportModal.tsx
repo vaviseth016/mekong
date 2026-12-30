@@ -3,7 +3,8 @@
 import { FormEvent, useState } from "react";
 import { Flag, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Label, Select, Textarea } from "@/components/ui/input";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { Label, Textarea } from "@/components/ui/input";
 import {
   Sheet,
   SheetContent,
@@ -76,18 +77,17 @@ export function ReportModal({ listingId }: { listingId: string }) {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <Label htmlFor="report-reason">{t.report.reasonLabel}</Label>
-                <Select
+                <Label htmlFor="report-reason" required>{t.report.reasonLabel}</Label>
+                <CustomSelect
                   id="report-reason"
                   value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                >
-                  {REASONS.map((r) => (
-                    <option key={r} value={r}>
-                      {t.report.reasons[r]}
-                    </option>
-                  ))}
-                </Select>
+                  onValueChange={setReason}
+                  required
+                  options={REASONS.map((r) => ({
+                    value: r,
+                    label: t.report.reasons[r],
+                  }))}
+                />
               </div>
               <div>
                 <Label htmlFor="report-details">{t.report.detailsLabel}</Label>

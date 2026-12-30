@@ -288,8 +288,14 @@ def test_seed_bulk_and_clean_roundtrip(ref_data):
 
 
 @pytest.mark.django_db
-def test_listing_condition_like_new_and_for_parts_supported(make_user, ref_data):
+def test_listing_condition_like_new_and_for_parts_supported(make_user, make_test_image_bytes, ref_data):
+    from apps.media.services import MediaService
+
     seller = make_user("cond_seller@example.com", password="StrongPassword123!")
+    img = MediaService.upload_staged_image(
+        uploader=seller,
+        raw_bytes=make_test_image_bytes(size=(500, 500), color=(40, 110, 90)),
+    )
     client = Client()
     tok = client.post(
         "/api/v1/auth/login",
@@ -308,6 +314,7 @@ def test_listing_condition_like_new_and_for_parts_supported(make_user, ref_data)
                 "price_amount": "15500",
                 "currency": "USD",
                 "condition": "like_new",
+                "image_ids": [str(img.id)],
                 "publish": True,
             }
         ),

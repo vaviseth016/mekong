@@ -7,6 +7,7 @@ import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { MekongLogo } from "@/components/brand/MekongLogo";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input, Label } from "@/components/ui/input";
 import { authPost, localizeApiError } from "@/lib/api/client";
 import { useI18n } from "@/lib/i18n/LanguageProvider";
@@ -165,7 +166,7 @@ export default function RegisterPage() {
           className="rounded-card border border-border bg-card p-5 shadow-card space-y-4"
         >
           <div>
-            <Label htmlFor="reg-name">{t.auth.displayName}</Label>
+            <Label htmlFor="reg-name" required>{t.auth.displayName}</Label>
             <Input
               id="reg-name"
               value={displayName}
@@ -174,7 +175,7 @@ export default function RegisterPage() {
             />
           </div>
           <div>
-            <Label htmlFor="reg-email">{t.auth.email}</Label>
+            <Label htmlFor="reg-email" required>{t.auth.email}</Label>
             <Input
               id="reg-email"
               type="email"
@@ -185,7 +186,7 @@ export default function RegisterPage() {
             />
           </div>
           <div>
-            <Label htmlFor="reg-password">{t.auth.password}</Label>
+            <Label htmlFor="reg-password" required>{t.auth.password}</Label>
             <div className="relative">
               <Input
                 id="reg-password"
@@ -242,11 +243,11 @@ export default function RegisterPage() {
           </div>
 
           <label className="flex items-start gap-2.5 cursor-pointer text-xs leading-[1.6] text-foreground min-h-[44px]">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={acceptTos}
-              onChange={(e) => setAcceptTos(e.target.checked)}
-              className="mt-1 h-4 w-4 accent-[var(--color-primary)] shrink-0"
+              onCheckedChange={setAcceptTos}
+              required
+              className="mt-0.5"
             />
             <span>
               {t.auth.acceptTos}{" "}
@@ -257,6 +258,9 @@ export default function RegisterPage() {
               <Link href="/privacy" className="text-primary underline">
                 {t.footer.privacy}
               </Link>
+              <span className="ml-0.5 font-bold text-destructive" aria-hidden="true">
+                *
+              </span>
             </span>
           </label>
 

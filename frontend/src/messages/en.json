@@ -66,7 +66,9 @@
     "suggestions": "Suggestions",
     "priceType": "Price type",
     "onSaleOnly": "On sale / price drops only",
-    "popularSearches": "Popular"
+    "popularSearches": "Popular",
+    "selectSearchPlaceholder": "Search options...",
+    "selectNoMatch": "No matching options"
   },
   "listing": {
     "verifiedSeller": "Verified",
@@ -150,6 +152,10 @@
     "categoryRequired": "Please select a category first.",
     "titleRequired": "Please enter a title of at least 3 characters.",
     "priceRequired": "Please enter a valid price greater than 0.",
+    "photoRequired": "Please upload at least 1 product photo first.",
+    "photoRequiredBadge": "Min. 1 photo required",
+    "locationRequired": "Please select a location first.",
+    "requiredHint": "Fields marked with * are required",
     "locationLabel": "Location",
     "allowPhoneLabel": "Allow buyers to call my phone",
     "allowTelegramLabel": "Allow buyers to message my Telegram",

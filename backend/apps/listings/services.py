@@ -186,6 +186,7 @@ class ListingLifecycleService:
         attributes: dict | None = None,
         image_ids: list | None = None,
         publish: bool = True,
+        require_images: bool = False,
         ip_hash: str = "",
     ) -> Listing:
         # Lock seller row so concurrent creates cannot bypass daily quota
@@ -228,6 +229,11 @@ class ListingLifecycleService:
             cls._check_daily_quota(locked_seller)
             cls._scan_keywords_or_raise(norm_title, norm_desc, seller=locked_seller, ip_hash=ip_hash)
             cls._check_duplicate_title(seller=locked_seller, normalized_title=norm_title.lower(), category=category)
+            if require_images and not image_ids:
+                raise ValidationDomainError(
+                    "Please upload at least 1 photo before publishing.",
+                    code="IMAGE_REQUIRED",
+                )
 
         now = timezone.now()
         expire_days = int(getattr(settings, "LISTING_EXPIRE_DAYS", 30))
@@ -287,6 +293,7 @@ class ListingLifecycleService:
         owner,
         listing_id,
         data: dict,
+        require_images: bool = False,
         ip_hash: str = "",
     ) -> Listing:
         """Anti-Bait-and-Switch PATCH enforcing full validation, root category lock & audit logging (G-02)."""
@@ -445,6 +452,11 @@ class ListingLifecycleService:
         listing.save()
 
         if "image_ids" in data and data["image_ids"] is not None:
+            if require_images and listing.status == Listing.Status.ACTIVE and len(data["image_ids"]) == 0:
+                raise ValidationDomainError(
+                    "Active listings must have at least 1 photo.",
+                    code="IMAGE_REQUIRED",
+                )
             attached = MediaService.attach_staged_images(owner=owner, listing=listing, image_ids=data["image_ids"])
             MediaService.check_duplicate_dhash(
                 seller=owner,

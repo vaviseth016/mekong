@@ -31,7 +31,9 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select } from "@/components/ui/input";
+import { CustomSelect } from "@/components/ui/custom-select";
+import { Input, Label } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { CATEGORY_ICON_OPTIONS, CategoryIcon } from "@/components/listings/CategoryIcon";
 import { bffFetch, localizeApiError } from "@/lib/api/client";
@@ -847,25 +849,30 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                 className="pl-9"
               />
             </div>
-            <Select
-              value={userRoleFilter}
-              onChange={(e) => setUserRoleFilter(e.target.value)}
-              className="sm:w-36"
-            >
-              <option value="all">{t.admin.filterAll}</option>
-              <option value="member">member</option>
-              <option value="moderator">moderator</option>
-              <option value="admin">admin</option>
-            </Select>
-            <Select
-              value={userStatusFilter}
-              onChange={(e) => setUserStatusFilter(e.target.value)}
-              className="sm:w-36"
-            >
-              <option value="all">{t.admin.filterAll}</option>
-              <option value="active">active</option>
-              <option value="suspended">suspended</option>
-            </Select>
+            <div className="sm:w-40 shrink-0">
+              <CustomSelect
+                aria-label={t.admin.roleLabel}
+                value={userRoleFilter}
+                onValueChange={setUserRoleFilter}
+                options={[
+                  { value: "all", label: t.admin.filterAll },
+                  { value: "member", label: "member" },
+                  { value: "moderator", label: "moderator" },
+                  { value: "admin", label: "admin" },
+                ]}
+              />
+            </div>
+            <div className="sm:w-40 shrink-0">
+              <CustomSelect
+                value={userStatusFilter}
+                onValueChange={setUserStatusFilter}
+                options={[
+                  { value: "all", label: t.admin.filterAll },
+                  { value: "active", label: "active" },
+                  { value: "suspended", label: "suspended" },
+                ]}
+              />
+            </div>
             <Button type="submit" variant="outline">
               {t.nav.search}
             </Button>
@@ -959,17 +966,22 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                       </Button>
                     )}
                     {isSuperAdmin && u.id !== adminUser.id && (
-                      <Select
-                        aria-label={t.admin.roleLabel}
-                        value={u.role}
-                        disabled={busyId === u.id}
-                        onChange={(e) => void handleUserRole(u.id, e.target.value)}
-                        className="h-10 w-32 text-xs"
-                      >
-                        <option value="member">member</option>
-                        <option value="moderator">moderator</option>
-                        <option value="admin">admin</option>
-                      </Select>
+                      <div className="w-36 shrink-0">
+                        <CustomSelect
+                          aria-label={t.admin.roleLabel}
+                          value={u.role}
+                          disabled={busyId === u.id}
+                          onValueChange={(val) => void handleUserRole(u.id, val)}
+                          align="right"
+                          triggerClassName="min-h-[38px] py-1.5 text-xs"
+                          dropdownClassName="min-w-[150px]"
+                          options={[
+                            { value: "member", label: "member" },
+                            { value: "moderator", label: "moderator" },
+                            { value: "admin", label: "admin" },
+                          ]}
+                        />
+                      </div>
                     )}
                     {u.id !== adminUser.id && u.status !== "deleted" && (
                       <Button
@@ -1015,18 +1027,20 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                 className="pl-9"
               />
             </div>
-            <Select
-              value={listingStatusFilter}
-              onChange={(e) => setListingStatusFilter(e.target.value)}
-              className="sm:w-40"
-            >
-              <option value="all">{t.admin.filterAll}</option>
-              <option value="active">active</option>
-              <option value="hidden">hidden</option>
-              <option value="sold">sold</option>
-              <option value="removed">removed</option>
-              <option value="expired">expired</option>
-            </Select>
+            <div className="sm:w-44 shrink-0">
+              <CustomSelect
+                value={listingStatusFilter}
+                onValueChange={setListingStatusFilter}
+                options={[
+                  { value: "all", label: t.admin.filterAll },
+                  { value: "active", label: "active" },
+                  { value: "hidden", label: "hidden" },
+                  { value: "sold", label: "sold" },
+                  { value: "removed", label: "removed" },
+                  { value: "expired", label: "expired" },
+                ]}
+              />
+            </div>
             <Button type="submit" variant="outline">
               {t.nav.search}
             </Button>
@@ -1365,7 +1379,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div>
-                  <Label htmlFor="cat-name-km">{t.admin.catNameKm}</Label>
+                  <Label htmlFor="cat-name-km" required>{t.admin.catNameKm}</Label>
                   <Input
                     id="cat-name-km"
                     value={catNameKm}
@@ -1374,7 +1388,7 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="cat-name-en">{t.admin.catNameEn}</Label>
+                  <Label htmlFor="cat-name-en" required>{t.admin.catNameEn}</Label>
                   <Input
                     id="cat-name-en"
                     value={catNameEn}
@@ -1393,34 +1407,52 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
                 </div>
                 <div>
                   <Label htmlFor="cat-parent">{t.admin.catParent}</Label>
-                  <Select
+                  <CustomSelect
                     id="cat-parent"
                     value={catParentId}
-                    onChange={(e) => setCatParentId(e.target.value)}
-                  >
-                    <option value="">{t.admin.catRootOption}</option>
-                    {adminCategories
-                      .filter((c) => !c.parent_id && c.id !== editingCatId)
-                      .map((root) => (
-                        <option key={root.id} value={root.id}>
-                          {lang === "km" ? root.name_km : root.name_en}
-                        </option>
-                      ))}
-                  </Select>
+                    onValueChange={setCatParentId}
+                    searchable
+                    placeholder={t.admin.catRootOption}
+                    searchPlaceholder={t.search.selectSearchPlaceholder}
+                    emptyText={t.search.selectNoMatch}
+                    options={[
+                      { value: "", label: t.admin.catRootOption },
+                      ...adminCategories
+                        .filter((c) => !c.parent_id && c.id !== editingCatId)
+                        .map((root) => ({
+                          value: root.id,
+                          label: lang === "km" ? root.name_km : root.name_en,
+                          icon: (
+                            <CategoryIcon
+                              icon={root.icon || root.slug}
+                              className="h-4 w-4 text-primary shrink-0"
+                            />
+                          ),
+                          searchText: `${root.name_km} ${root.name_en} ${root.slug}`,
+                        })),
+                    ]}
+                  />
                 </div>
                 <div>
                   <Label htmlFor="cat-icon">{t.admin.catIcon}</Label>
-                  <Select
+                  <CustomSelect
                     id="cat-icon"
                     value={catIcon}
-                    onChange={(e) => setCatIcon(e.target.value)}
-                  >
-                    {CATEGORY_ICON_OPTIONS.map((ic) => (
-                      <option key={ic} value={ic}>
-                        {ic}
-                      </option>
-                    ))}
-                  </Select>
+                    onValueChange={setCatIcon}
+                    searchable
+                    searchPlaceholder={t.search.selectSearchPlaceholder}
+                    emptyText={t.search.selectNoMatch}
+                    options={CATEGORY_ICON_OPTIONS.map((ic) => ({
+                      value: ic,
+                      label: ic,
+                      icon: (
+                        <CategoryIcon
+                          icon={ic}
+                          className="h-4 w-4 text-primary shrink-0"
+                        />
+                      ),
+                    }))}
+                  />
                 </div>
                 <div>
                   <Label htmlFor="cat-sort">{t.admin.catSortOrder}</Label>
@@ -1436,15 +1468,19 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <label className="inline-flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
-                  <input
-                    type="checkbox"
+                <div className="inline-flex min-h-[44px] items-center gap-2.5">
+                  <Switch
+                    id="cat-active"
                     checked={catActive}
-                    onChange={(e) => setCatActive(e.target.checked)}
-                    className="h-4 w-4 accent-primary"
+                    onCheckedChange={setCatActive}
                   />
-                  <span>{t.admin.catActive}</span>
-                </label>
+                  <label
+                    htmlFor="cat-active"
+                    className="text-sm font-medium text-foreground cursor-pointer"
+                  >
+                    {t.admin.catActive}
+                  </label>
+                </div>
                 <Button type="submit" disabled={savingCat}>
                   {savingCat && (
                     <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
@@ -1572,19 +1608,21 @@ export function AdminDashboardClient({ adminUser }: AdminDashboardClientProps) {
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <Label htmlFor="blk-type">{t.admin.blockType}</Label>
-                <Select
+                <Label htmlFor="blk-type" required>{t.admin.blockType}</Label>
+                <CustomSelect
                   id="blk-type"
                   value={blockType}
-                  onChange={(e) => setBlockType(e.target.value)}
-                >
-                  <option value="phone">phone</option>
-                  <option value="telegram">telegram</option>
-                  <option value="email_domain">email_domain</option>
-                </Select>
+                  onValueChange={setBlockType}
+                  required
+                  options={[
+                    { value: "phone", label: "phone" },
+                    { value: "telegram", label: "telegram" },
+                    { value: "email_domain", label: "email_domain" },
+                  ]}
+                />
               </div>
               <div>
-                <Label htmlFor="blk-value">{t.admin.blockValue}</Label>
+                <Label htmlFor="blk-value" required>{t.admin.blockValue}</Label>
                 <Input
                   id="blk-value"
                   value={blockValue}
