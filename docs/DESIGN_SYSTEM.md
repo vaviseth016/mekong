@@ -1,9 +1,9 @@
-# Mekong (មេគង្គ) — Master Design System (`v1.1.0-promax`)
+# Mekong (មេគង្គ) — Master Design System (`v2.0.0-pure-emerald`)
 
-> **កំណែឯកសារ (Version):** `v1.1.0-promax`  
-> **កាលបរិច្ឆេទ:** `2026-12-29`  
+> **កំណែឯកសារ (Version):** `v2.0.0-pure-emerald`  
+> **កាលបរិច្ឆេទ:** `2026-12-30`  
 > **បង្កើតដោយ:** `ui-ux-pro-max` + `design-system` + `ui-styling` + `brand`  
-> **ស្ថានភាព:** Approved & Locked — **Preset 1 (`river-teal`: `#0F766E` + `#B45309`) Official Phase 1 Default**; **Preset 2 (`retail-giant`: `#232F3E` + `#C8371D` / `#C2410C` + `#FF9900`) Preserved in `tokens.css`** — ទាំងពីរប្រើ `60-30-10` Rule & `Hybrid A+B` (switchable via `data-theme`)  
+> **ស្ថានភាព:** **USER-LOCKED Official Default** — **Mekong Signature v2 (`river-teal`, Pure Emerald `v2.0.0-pure-emerald`)** + **`Kantumruy Pro`** / `Inter` (75% Neutral `#F5F6F8`/`#FFFFFF`/`#1F2937`, 20% Deep Mekong Emerald `#065F46`, 3% Crimson Red `#CC1D1D` prices/sale/unread/destructive, 2% Angkor Gold `#FCD34D`/`#D97706` wave/stars/Top Shop — **Zero orange/amber CTAs**, `31/31` WCAG AA PASS); **Optional Alternates Preserved in `tokens.css`:** `retail-giant` & `lazada` (switchable via `data-theme`)  
 > **ឯកសារពាក់ព័ន្ធ:** [REQUIREMENTS.md](./REQUIREMENTS.md) | [ARCHITECTURE.md](./ARCHITECTURE.md) | [AGENTS.md](../AGENTS.md)
 
 ---
@@ -34,8 +34,9 @@
 ### ១.៣ Token Presets សម្រាប់ជម្រើសទាំងអស់ (Theme Presets — Switchable via `data-theme`)
 | Preset | `data-theme` | Header / Primary | CTA / Price | Card Aspect | Nav Pattern |
 |---|---|---|---|---|---|
-| **Preset 1: River Teal** *(រក្សាទុក — C2C Trust)* | `river-teal` *(default)* | `#0F766E` (Teal-700) | CTA `#B45309` / Price `#0F766E` | `1:1` + Smart Spec Chips | 5-tab Fixed Bottom Nav |
-| **Preset 2: Retail Giant** *(ថ្មី — B2C/SEA Giants)* | `retail-giant` | Header `#232F3E` (Deep Navy) | CTA `#C8371D` / Price `#C2410C` + Wave `#FF9900` | `1:1` + Smart Spec Chips | 5-tab Fixed Bottom Nav |
+| **Preset 1: Mekong Signature v2 — Pure Emerald** *(USER-LOCKED Official Default)* | `river-teal` *(default)* | Header `#FFFFFF` / Wordmark & Primary `#065F46` (Emerald-800) | CTA `#065F46` / Price & Sale `#CC1D1D` / Gold `#FCD34D` (`#D97706` stroke) | `1:1` + Smart Spec Chips | 5-tab Fixed Bottom Nav |
+| **Preset 2: Retail Giant** *(Optional Alternate — B2C/SEA Giants)* | `retail-giant` | Header `#232F3E` (Deep Navy) | CTA `#C8371D` / Price `#C2410C` + Wave `#FF9900` | `1:1` + Smart Spec Chips | 5-tab Fixed Bottom Nav |
+| **Preset 3: Lazada Signature** *(Optional Alternate)* | `lazada` | Primary `#0F146D` (Indigo) + Pink `#FF2FB8` | CTA `#F85606` / Price `#F57224` | `1:1` + Smart Spec Chips | 5-tab Fixed Bottom Nav |
 | **Option B (`Structured Cobalt`)** | `cobalt` | `#1D4ED8` (Blue-700) | `#047857` (Emerald-700) | `4:3` + 8-Cat Matrix + Spec Chips | 5-tab Fixed Bottom Nav |
 | **Option C (`Neo-Bazaar Minimal`)** | `obsidian` | `#0F172A` (Slate-900) | `#10B981` (Emerald-500, fg `#052E16`) | `4:5` Portrait Visual Cards | Floating Glass Pill Nav |
 
