@@ -454,6 +454,22 @@ export interface ChatConversationItem {
   created_at: string;
 }
 
+export interface ChatMessageReactionSummary {
+  emoji: string;
+  count: number;
+  reacted_by_me: boolean;
+}
+
+export interface ChatReactionUpdate {
+  message_id: string;
+  reactions: ChatMessageReactionSummary[];
+}
+
+export interface ChatReactResponse {
+  message_id: string;
+  reactions: ChatMessageReactionSummary[];
+}
+
 export interface ChatMessageItem {
   id: string;
   conversation_id: string;
@@ -464,12 +480,15 @@ export interface ChatMessageItem {
   media_url?: string | null;
   media_mime?: string | null;
   media_duration_sec?: number | null;
+  reactions?: ChatMessageReactionSummary[];
   created_at: string;
 }
 
 export interface ChatMessagesResponse {
   conversation: ChatConversationItem;
   items: ChatMessageItem[];
+  reaction_updates?: ChatReactionUpdate[];
+  server_time?: string;
   has_more: boolean;
 }
 

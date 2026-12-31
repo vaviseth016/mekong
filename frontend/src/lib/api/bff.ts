@@ -7,8 +7,53 @@ export const INTERNAL_API_ORIGIN = (
 export const API_V1_BASE = `${INTERNAL_API_ORIGIN}/api/v1`;
 export const ACCESS_COOKIE = "mekong_access";
 export const REFRESH_COOKIE = "mekong_refresh";
+export const MAX_BFF_BODY_BYTES = 6 * 1024 * 1024;
 
 const IS_PROD = process.env.NODE_ENV === "production";
+
+export function checkSameOriginMutation(req: NextRequest): NextResponse | null {
+  const method = req.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return null;
+  }
+
+  const fetchSite = (req.headers.get("sec-fetch-site") || "").toLowerCase();
+  if (fetchSite === "cross-site") {
+    return NextResponse.json(
+      { error: { code: "CSRF_ORIGIN_MISMATCH", message: "Cross-origin request blocked." } },
+      { status: 403 }
+    );
+  }
+
+  const origin = req.headers.get("origin");
+  if (!origin) return null;
+
+  const allowed = new Set<string>([req.nextUrl.origin]);
+  const xfHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const xfProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  if (xfHost) allowed.add(`${xfProto}://${xfHost}`);
+  const host = req.headers.get("host")?.trim();
+  if (host) {
+    allowed.add(`https://${host}`);
+    allowed.add(`http://${host}`);
+  }
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (siteUrl) {
+    try {
+      allowed.add(new URL(siteUrl).origin);
+    } catch {
+      // Ignore malformed env value
+    }
+  }
+
+  if (!allowed.has(origin)) {
+    return NextResponse.json(
+      { error: { code: "CSRF_ORIGIN_MISMATCH", message: "Cross-origin request blocked." } },
+      { status: 403 }
+    );
+  }
+  return null;
+}
 
 export function getForwardedIpHeaders(req: NextRequest): Record<string, string> {
   const headers: Record<string, string> = {};

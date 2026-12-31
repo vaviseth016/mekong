@@ -3,6 +3,7 @@ import {
   ACCESS_COOKIE,
   API_V1_BASE,
   applySessionCookies,
+  checkSameOriginMutation,
   getForwardedIpHeaders,
   safeParseJson,
   stripTokensFromSessionPayload,
@@ -11,6 +12,8 @@ import {
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
+  const csrfBlocked = checkSameOriginMutation(req);
+  if (csrfBlocked) return csrfBlocked;
   const accessToken = req.cookies.get(ACCESS_COOKIE)?.value;
   if (!accessToken) {
     return NextResponse.json(

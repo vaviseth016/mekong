@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError as DjangoValidationError
 from ninja import NinjaAPI
 from ninja.errors import HttpError, ValidationError as NinjaValidationError
@@ -24,6 +25,8 @@ api = NinjaAPI(
     title="Mekong (មេគង្គ) API",
     description="Stateless modular monolith API for Mekong Cambodia C2C marketplace.",
     urls_namespace="api_v1",
+    docs_url="/docs" if settings.DEBUG else None,
+    openapi_url="/openapi.json" if settings.DEBUG else None,
 )
 
 

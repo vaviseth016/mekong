@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   API_V1_BASE,
   applySessionCookies,
+  checkSameOriginMutation,
   getForwardedIpHeaders,
   safeParseJson,
   stripTokensFromSessionPayload,
@@ -10,6 +11,8 @@ import {
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
+  const csrfBlocked = checkSameOriginMutation(req);
+  if (csrfBlocked) return csrfBlocked;
   const body = await req.text();
   try {
     const upstream = await fetch(`${API_V1_BASE}/auth/login`, {

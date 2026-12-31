@@ -117,7 +117,45 @@ class ChatMessage(UUIDv7TimestampedModel):
                 fields=["conversation", "-id"],
                 name="idx_chat_msg_conv_id_desc",
             ),
+            models.Index(
+                fields=["conversation", "updated_at"],
+                name="idx_chat_msg_conv_updated",
+            ),
         ]
 
     def __str__(self) -> str:
         return f"Msg {self.id} in {self.conversation_id}"
+
+
+class ChatMessageReaction(UUIDv7TimestampedModel):
+    """One reaction emoji per user per message."""
+
+    message = models.ForeignKey(
+        ChatMessage,
+        on_delete=models.CASCADE,
+        related_name="reactions",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="chat_message_reactions",
+    )
+    emoji = models.CharField(max_length=16)
+
+    class Meta:
+        db_table = "chat_message_reactions"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["message", "user"],
+                name="uq_chat_msg_reaction_user",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["message", "created_at"],
+                name="idx_chat_react_msg_created",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Reaction {self.emoji} on {self.message_id} by {self.user_id}"

@@ -529,7 +529,16 @@
     "you": "អ្នក",
     "unreadBadgeLabel": "សារមិនទាន់អាន",
     "viewListing": "មើលទំនិញ",
-    "confirmBlock": "តើអ្នកប្រាកដថាចង់បិទការជជែកនេះមែនទេ?"
+    "confirmBlock": "តើអ្នកប្រាកដថាចង់បិទការជជែកនេះមែនទេ?",
+    "emojiButton": "ជ្រើសរើស Emoji",
+    "emojiPickerLabel": "ជ្រើសរើស Emoji",
+    "emojiRecentEmpty": "Emoji ដែលអ្នកប្រើថ្មីៗនឹងបង្ហាញនៅទីនេះ",
+    "emojiCatRecent": "ថ្មីៗ",
+    "emojiCatFaces": "មុខញញឹម",
+    "emojiCatGestures": "កាយវិការ",
+    "emojiCatCommerce": "ទិញ-លក់",
+    "emojiCatSymbols": "បេះដូង និងសញ្ញា",
+    "reactToMessage": "បញ្ចេញប្រតិកម្ម"
   },
   "trust": {
     "tierNew": "សមាជិកថ្មី",

@@ -175,6 +175,13 @@ class AuthService:
                 "You must accept the Terms of Service and Prohibited Items Policy.",
                 code="TOS_REQUIRED",
             )
+        allowed, retry = SlidingWindowRateLimiter.allow(f"register:{client_ip}", limit=10, window_seconds=3600)
+        if not allowed:
+            raise RateLimitedError(
+                "Too many registration attempts from this IP. Please try again later.",
+                code="REGISTER_RATE_LIMITED",
+                details={"retry_after": retry},
+            )
         if not get_captcha_adapter().verify(captcha_token, client_ip):
             raise ForbiddenError("Captcha verification failed.", code="CAPTCHA_FAILED")
 

@@ -317,3 +317,186 @@ def test_chat_voice_message_validation_upload_and_anti_idor(make_user, ref_data)
     assert ok_m4a.status_code == 201
     assert ok_m4a.json()["media_mime"] == "audio/mp4"
     assert ok_m4a.json()["media_duration_sec"] == 6
+
+
+@pytest.mark.django_db
+def test_chat_emoji_messages_reactions_and_delta_sync(make_user, ref_data):
+    seller = make_user("emoji_seller@example.com", phone="+85512000401")
+    buyer = make_user("emoji_buyer@example.com", phone="+85512000402")
+    stranger = make_user("emoji_stranger@example.com", phone="+85512000403")
+
+    listing = ListingLifecycleService.create_listing(
+        seller=seller,
+        category_id=ref_data["cars"].id,
+        location_id=ref_data["pp"].id,
+        title="Mazda 3 2020",
+        description="Clean hatchback",
+        price_amount="15900",
+        currency="USD",
+        publish=True,
+    )
+
+    client = Client()
+    seller_hdr = _login_headers(seller)
+    buyer_hdr = _login_headers(buyer)
+    stranger_hdr = _login_headers(stranger)
+
+    conv_res = client.post(
+        "/api/v1/chat/conversations",
+        data=json.dumps({"listing_id": str(listing.id)}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert conv_res.status_code == 201
+    conv_id = conv_res.json()["id"]
+
+    # Send emoji-containing Khmer message and emoji-only message
+    m1_res = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/messages",
+        data=json.dumps({"body": "សួស្តី 🙏 ឡានស្អាតណាស់ 🚗🔥"}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert m1_res.status_code == 201
+    m1 = m1_res.json()
+    assert m1["body"] == "សួស្តី 🙏 ឡានស្អាតណាស់ 🚗🔥"
+    assert m1["reactions"] == []
+
+    m2_res = client.post(
+        f"/api/v1/chat/conversations/{conv_id}/messages",
+        data=json.dumps({"body": "👍❤️"}),
+        content_type="application/json",
+        **seller_hdr,
+    )
+    assert m2_res.status_code == 201
+    m2 = m2_res.json()
+    assert m2["body"] == "👍❤️"
+    assert m2["reactions"] == []
+
+    # Buyer reacts with \u2764 (no VS16) -> normalized to ❤️
+    r1 = client.post(
+        f"/api/v1/chat/messages/{m1['id']}/react",
+        data=json.dumps({"emoji": "\u2764"}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert r1.status_code == 200
+    assert r1.json() == {
+        "message_id": m1["id"],
+        "reactions": [{"emoji": "❤️", "count": 1, "reacted_by_me": True}],
+    }
+
+    # Seller reacts with ❤️ -> count 2
+    r2 = client.post(
+        f"/api/v1/chat/messages/{m1['id']}/react",
+        data=json.dumps({"emoji": "❤️"}),
+        content_type="application/json",
+        **seller_hdr,
+    )
+    assert r2.status_code == 200
+    assert r2.json()["reactions"] == [
+        {"emoji": "❤️", "count": 2, "reacted_by_me": True}
+    ]
+
+    # Seller switches reaction to 👍
+    r3 = client.post(
+        f"/api/v1/chat/messages/{m1['id']}/react",
+        data=json.dumps({"emoji": "👍"}),
+        content_type="application/json",
+        **seller_hdr,
+    )
+    assert r3.status_code == 200
+    assert r3.json()["reactions"] == [
+        {"emoji": "❤️", "count": 1, "reacted_by_me": False},
+        {"emoji": "👍", "count": 1, "reacted_by_me": True},
+    ]
+
+    # Seller toggles 👍 off
+    r4 = client.post(
+        f"/api/v1/chat/messages/{m1['id']}/react",
+        data=json.dumps({"emoji": "👍"}),
+        content_type="application/json",
+        **seller_hdr,
+    )
+    assert r4.status_code == 200
+    assert r4.json()["reactions"] == [
+        {"emoji": "❤️", "count": 1, "reacted_by_me": False},
+    ]
+
+    # Invalid emoji rejected
+    bad_emoji = client.post(
+        f"/api/v1/chat/messages/{m1['id']}/react",
+        data=json.dumps({"emoji": "💩"}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert bad_emoji.status_code == 400
+    assert bad_emoji.json()["error"]["code"] == "INVALID_REACTION"
+
+    bad_text = client.post(
+        f"/api/v1/chat/messages/{m1['id']}/react",
+        data=json.dumps({"emoji": "abc"}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert bad_text.status_code == 400
+    assert bad_text.json()["error"]["code"] == "INVALID_REACTION"
+
+    # Stranger cannot react (Anti-IDOR -> 404)
+    stranger_react = client.post(
+        f"/api/v1/chat/messages/{m1['id']}/react",
+        data=json.dumps({"emoji": "❤️"}),
+        content_type="application/json",
+        **stranger_hdr,
+    )
+    assert stranger_react.status_code == 404
+    assert stranger_react.json()["error"]["code"] == "MESSAGE_NOT_FOUND"
+
+    # Blocked conversation rejects reaction
+    client.post(f"/api/v1/chat/conversations/{conv_id}/block", **seller_hdr)
+    blocked_react = client.post(
+        f"/api/v1/chat/messages/{m1['id']}/react",
+        data=json.dumps({"emoji": "🙏"}),
+        content_type="application/json",
+        **buyer_hdr,
+    )
+    assert blocked_react.status_code == 403
+    assert blocked_react.json()["error"]["code"] == "CONVERSATION_BLOCKED"
+    client.post(f"/api/v1/chat/conversations/{conv_id}/unblock", **seller_hdr)
+
+    # Delta polling syncs reaction_updates via server_time / reactions_since
+    initial_fetch = client.get(
+        f"/api/v1/chat/conversations/{conv_id}/messages?limit=40",
+        **buyer_hdr,
+    )
+    assert initial_fetch.status_code == 200
+    initial_data = initial_fetch.json()
+    sync_ts = initial_data["server_time"]
+    latest_id = initial_data["items"][-1]["id"]
+
+    # Seller adds 🙏 reaction to m1 after buyer's initial fetch
+    r5 = client.post(
+        f"/api/v1/chat/messages/{m1['id']}/react",
+        data=json.dumps({"emoji": "🙏"}),
+        content_type="application/json",
+        **seller_hdr,
+    )
+    assert r5.status_code == 200
+
+    from urllib.parse import quote
+
+    delta = client.get(
+        f"/api/v1/chat/conversations/{conv_id}/messages?after_id={latest_id}&reactions_since={quote(sync_ts)}",
+        **buyer_hdr,
+    )
+    assert delta.status_code == 200
+    delta_data = delta.json()
+    assert delta_data["items"] == []
+    assert len(delta_data["reaction_updates"]) == 1
+    assert delta_data["reaction_updates"][0] == {
+        "message_id": m1["id"],
+        "reactions": [
+            {"emoji": "❤️", "count": 1, "reacted_by_me": True},
+            {"emoji": "🙏", "count": 1, "reacted_by_me": False},
+        ],
+    }

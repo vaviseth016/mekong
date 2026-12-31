@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   ACCESS_COOKIE,
   API_V1_BASE,
+  MAX_BFF_BODY_BYTES,
   REFRESH_COOKIE,
   applySessionCookies,
+  checkSameOriginMutation,
   clearSessionCookies,
   getForwardedIpHeaders,
   safeParseJson,
@@ -16,7 +18,29 @@ async function proxyRequest(
   context: { params: Promise<{ path: string[] }> }
 ) {
   const { path } = await context.params;
+  if (
+    !path.length ||
+    path.some((seg) => !seg || seg === "." || seg === "..")
+  ) {
+    return NextResponse.json(
+      { error: { code: "NOT_FOUND", message: "Not found" } },
+      { status: 404 }
+    );
+  }
   const joinedPath = path.map(encodeURIComponent).join("/");
+  if (
+    /^internal(?:\/|$)/i.test(joinedPath) ||
+    /^telegram\/webhook(?:\/|$)/i.test(joinedPath)
+  ) {
+    return NextResponse.json(
+      { error: { code: "NOT_FOUND", message: "Not found" } },
+      { status: 404 }
+    );
+  }
+
+  const csrfBlocked = checkSameOriginMutation(req);
+  if (csrfBlocked) return csrfBlocked;
+
   // Preserve trailing slash for Django Ninja endpoints that require it
   const needsTrailingSlash =
     joinedPath === "listings" ||
@@ -37,7 +61,23 @@ async function proxyRequest(
   // Buffer request body so we can retry once if access token expires
   let rawBody: ArrayBuffer | null = null;
   if (isBodyMethod) {
+    const contentLengthHeader = req.headers.get("content-length");
+    if (contentLengthHeader) {
+      const declaredSize = Number.parseInt(contentLengthHeader, 10);
+      if (Number.isFinite(declaredSize) && declaredSize > MAX_BFF_BODY_BYTES) {
+        return NextResponse.json(
+          { error: { code: "PAYLOAD_TOO_LARGE", message: "Request body exceeds 6 MB limit." } },
+          { status: 413 }
+        );
+      }
+    }
     rawBody = await req.arrayBuffer();
+    if (rawBody.byteLength > MAX_BFF_BODY_BYTES) {
+      return NextResponse.json(
+        { error: { code: "PAYLOAD_TOO_LARGE", message: "Request body exceeds 6 MB limit." } },
+        { status: 413 }
+      );
+    }
   }
 
   const forwardedIpHeaders = getForwardedIpHeaders(req);

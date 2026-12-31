@@ -11,7 +11,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.common.adapters import get_admin_alert_adapter
-from apps.common.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationDomainError
+from apps.common.exceptions import ConflictError, ForbiddenError, NotFoundError, RateLimitedError, ValidationDomainError
+from apps.common.security import SlidingWindowRateLimiter
 from apps.common.value_objects import KhmerPhoneE164, TelegramHandle, normalize_email
 
 from .models import AuditLog, BlockedIdentifier, Report
@@ -160,6 +161,22 @@ class ModerationService:
     ) -> tuple[Report, bool]:
         from apps.listings.models import Listing
         from apps.listings.services import ListingLifecycleService
+
+        allowed_u, retry_u = SlidingWindowRateLimiter.allow(f"report:user:{reporter.id}", limit=10, window_seconds=3600)
+        if not allowed_u:
+            raise RateLimitedError(
+                "Too many reports submitted. Please try again later.",
+                code="REPORT_RATE_LIMITED",
+                details={"retry_after": retry_u},
+            )
+        if ip_hash:
+            allowed_ip, retry_ip = SlidingWindowRateLimiter.allow(f"report:ip:{ip_hash}", limit=15, window_seconds=3600)
+            if not allowed_ip:
+                raise RateLimitedError(
+                    "Too many reports from this network. Please try again later.",
+                    code="REPORT_RATE_LIMITED",
+                    details={"retry_after": retry_ip},
+                )
 
         listing = Listing.objects.select_for_update().filter(id=listing_id).first()
         if not listing:

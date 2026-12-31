@@ -529,7 +529,16 @@
     "you": "You",
     "unreadBadgeLabel": "Unread messages",
     "viewListing": "View listing",
-    "confirmBlock": "Block this conversation?"
+    "confirmBlock": "Block this conversation?",
+    "emojiButton": "Insert emoji",
+    "emojiPickerLabel": "Emoji picker",
+    "emojiRecentEmpty": "Recently used emojis appear here",
+    "emojiCatRecent": "Recent",
+    "emojiCatFaces": "Smileys",
+    "emojiCatGestures": "Gestures",
+    "emojiCatCommerce": "Shopping",
+    "emojiCatSymbols": "Hearts & Symbols",
+    "reactToMessage": "React to message"
   },
   "trust": {
     "tierNew": "New Member",

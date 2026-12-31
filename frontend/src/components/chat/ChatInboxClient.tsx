@@ -14,6 +14,8 @@ import {
   Mic,
   Send,
   ShieldAlert,
+  Smile,
+  SmilePlus,
   Star,
   Trash2,
   Volume2,
@@ -27,13 +29,20 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { ChatAvatar } from "@/components/chat/ChatAvatar";
+import { ChatEmojiPicker } from "@/components/chat/ChatEmojiPicker";
 import { dispatchChatUnreadRefresh } from "@/components/chat/ChatUnreadBadge";
+import {
+  REACTION_EMOJIS,
+  isJumboEmojiMessage,
+} from "@/components/chat/emojiData";
 import { VoiceMessageBubble } from "@/components/chat/VoiceMessageBubble";
 import { bffFetch, localizeApiError } from "@/lib/api/client";
 import type {
   ChatConversationItem,
   ChatMessageItem,
+  ChatMessageReactionSummary,
   ChatMessagesResponse,
+  ChatReactResponse,
   PrivateUser,
 } from "@/lib/api/types";
 import {
@@ -94,6 +103,43 @@ function extFromMime(mime: string): string {
   return "webm";
 }
 
+function computeOptimisticReactions(
+  current: ChatMessageReactionSummary[],
+  emoji: string
+): ChatMessageReactionSummary[] {
+  const prevMine = current.find((r) => r.reacted_by_me)?.emoji ?? null;
+  const counts = new Map<string, number>();
+  for (const r of current) {
+    if (r.count > 0) counts.set(r.emoji, r.count);
+  }
+
+  let nextMine: string | null = emoji;
+  if (prevMine === emoji) {
+    const c = (counts.get(emoji) ?? 1) - 1;
+    if (c <= 0) counts.delete(emoji);
+    else counts.set(emoji, c);
+    nextMine = null;
+  } else {
+    if (prevMine) {
+      const c = (counts.get(prevMine) ?? 1) - 1;
+      if (c <= 0) counts.delete(prevMine);
+      else counts.set(prevMine, c);
+    }
+    counts.set(emoji, (counts.get(emoji) ?? 0) + 1);
+  }
+
+  const order = new Map<string, number>(
+    REACTION_EMOJIS.map((e, i) => [e, i])
+  );
+  return Array.from(counts.entries())
+    .sort((a, b) => (order.get(a[0]) ?? 99) - (order.get(b[0]) ?? 99))
+    .map(([e, count]) => ({
+      emoji: e,
+      count,
+      reacted_by_me: e === nextMine,
+    }));
+}
+
 function renderInboxPreview(
   preview: string,
   t: ReturnType<typeof useI18n>["t"]
@@ -151,10 +197,15 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
   const [reportReason, setReportReason] = useState("scam");
   const [reportDetails, setReportDetails] = useState("");
   const [submittingReport, setSubmittingReport] = useState(false);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [reactingMsgId, setReactingMsgId] = useState<string | null>(null);
 
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const emojiButtonRef = useRef<HTMLButtonElement | null>(null);
   const lastActivityRef = useRef<number>(Date.now());
   const latestMessageIdRef = useRef<string | null>(null);
+  const lastReactionSyncRef = useRef<string | null>(null);
   const prevUnreadMapRef = useRef<Map<string, number>>(new Map());
   const activeIdRef = useRef<string | null>(activeId);
   const inboxInitializedRef = useRef(false);
@@ -184,6 +235,24 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
     latestMessageIdRef.current =
       messages.length > 0 ? messages[messages.length - 1].id : null;
   }, [messages]);
+
+  useEffect(() => {
+    if (!reactingMsgId) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") setReactingMsgId(null);
+    };
+    const onPointerDown = (ev: PointerEvent) => {
+      const target = ev.target as Element | null;
+      if (target?.closest("[data-reaction-popover]")) return;
+      setReactingMsgId(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [reactingMsgId]);
 
   const scrollMessagesToBottom = useCallback((instant = false) => {
     const el = messagesContainerRef.current;
@@ -297,6 +366,9 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
       setError(null);
       setNotice(null);
       setReportOpen(false);
+      setEmojiPickerOpen(false);
+      setReactingMsgId(null);
+      lastReactionSyncRef.current = null;
       lastActivityRef.current = Date.now();
       try {
         const res = await bffFetch<ChatMessagesResponse>(
@@ -305,6 +377,7 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
         setActiveConv(res.conversation);
         setMessages(res.items || []);
         setHasMoreOlder(Boolean(res.has_more));
+        lastReactionSyncRef.current = res.server_time || null;
         setConversations((prev) => {
           const exists = prev.some((c) => c.id === res.conversation.id);
           if (!exists) return [res.conversation, ...prev];
@@ -377,15 +450,35 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
         return;
       }
       const afterId = latestMessageIdRef.current;
-      const query = afterId
-        ? `?after_id=${encodeURIComponent(afterId)}&limit=40`
-        : `?limit=40`;
+      const params = new URLSearchParams({ limit: "40" });
+      if (afterId) {
+        params.set("after_id", afterId);
+        if (lastReactionSyncRef.current) {
+          params.set("reactions_since", lastReactionSyncRef.current);
+        }
+      }
+      const query = `?${params.toString()}`;
       try {
         const res = await bffFetch<ChatMessagesResponse>(
           `chat/conversations/${activeId}/messages${query}`
         );
         if (cancelled) return;
         setActiveConv(res.conversation);
+        if (res.server_time) {
+          lastReactionSyncRef.current = res.server_time;
+        }
+        const reactionUpdates = res.reaction_updates || [];
+        if (reactionUpdates.length > 0) {
+          const updateMap = new Map(
+            reactionUpdates.map((u) => [u.message_id, u.reactions])
+          );
+          setMessages((prev) =>
+            prev.map((m) => {
+              const updated = updateMap.get(m.id);
+              return updated !== undefined ? { ...m, reactions: updated } : m;
+            })
+          );
+        }
         const incoming = res.items || [];
         if (incoming.length > 0) {
           lastActivityRef.current = Date.now();
@@ -455,6 +548,8 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
 
   function backToInbox() {
     cancelVoiceRecording();
+    setEmojiPickerOpen(false);
+    setReactingMsgId(null);
     setActiveId(null);
     setActiveConv(null);
     setMessages([]);
@@ -514,6 +609,7 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
     unlockChatAudio();
     const trimmed = textToSend.trim();
     if (!activeId || !trimmed || sending || uploadingVoice) return;
+    setEmojiPickerOpen(false);
     setSending(true);
     setError(null);
     lastActivityRef.current = Date.now();
@@ -560,9 +656,72 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
     }
   }
 
+  const handleInsertEmoji = useCallback(
+    (emoji: string) => {
+      const el = textareaRef.current;
+      const start = el?.selectionStart ?? draft.length;
+      const end = el?.selectionEnd ?? start;
+      const next = draft.slice(0, start) + emoji + draft.slice(end);
+      if (next.length > 2000) return;
+      setDraft(next);
+      window.requestAnimationFrame(() => {
+        const target = textareaRef.current;
+        if (!target) return;
+        const pos = start + emoji.length;
+        target.focus();
+        try {
+          target.setSelectionRange(pos, pos);
+        } catch {
+          // Ignore selection errors in restricted WebViews
+        }
+      });
+    },
+    [draft]
+  );
+
+  async function handleToggleReaction(messageId: string, emoji: string) {
+    if (!canSend) return;
+    unlockChatAudio();
+    setReactingMsgId(null);
+    setError(null);
+    lastActivityRef.current = Date.now();
+
+    const prevReactions =
+      messages.find((m) => m.id === messageId)?.reactions ?? [];
+    const optimistic = computeOptimisticReactions(prevReactions, emoji);
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId ? { ...m, reactions: optimistic } : m
+      )
+    );
+
+    try {
+      const res = await bffFetch<ChatReactResponse>(
+        `chat/messages/${messageId}/react`,
+        {
+          method: "POST",
+          body: JSON.stringify({ emoji }),
+        }
+      );
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId ? { ...m, reactions: res.reactions } : m
+        )
+      );
+    } catch (err) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId ? { ...m, reactions: prevReactions } : m
+        )
+      );
+      setError(localizeApiError(err, lang, "Could not react to message."));
+    }
+  }
+
   async function startVoiceRecording() {
     unlockChatAudio();
     if (!activeId || isRecording || uploadingVoice || sending) return;
+    setEmojiPickerOpen(false);
     if (
       typeof MediaRecorder === "undefined" ||
       !navigator.mediaDevices ||
@@ -1196,19 +1355,23 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
                       !nextMsg ||
                       nextMsg.sender_id !== msg.sender_id ||
                       nextTs - currTs > GROUP_WINDOW_MS;
+                    const isJumbo =
+                      msg.message_type === "text" && isJumboEmojiMessage(msg.body);
+                    const msgReactions = msg.reactions ?? [];
+                    const isReactOpen = reactingMsgId === msg.id;
 
                     return (
                       <div
                         key={msg.id}
                         className={cn(
-                          "flex flex-col",
+                          "group flex flex-col",
                           isMine ? "items-end" : "items-start",
                           idx === 0 ? "" : isGroupStart ? "mt-3" : "mt-1"
                         )}
                       >
                         <div
                           className={cn(
-                            "flex items-end gap-2 max-w-[88%] sm:max-w-[78%]",
+                            "relative flex items-end gap-1.5 max-w-[88%] sm:max-w-[78%]",
                             isMine ? "justify-end" : "justify-start"
                           )}
                         >
@@ -1223,34 +1386,153 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
                               <span className="w-7 shrink-0" aria-hidden="true" />
                             ))}
 
+                          {canSend && msg.message_type !== "system" && isMine && (
+                            <button
+                              type="button"
+                              data-reaction-popover="true"
+                              onClick={() =>
+                                setReactingMsgId((curr) =>
+                                  curr === msg.id ? null : msg.id
+                                )
+                              }
+                              aria-label={t.chat.reactToMessage}
+                              aria-expanded={isReactOpen}
+                              className={cn(
+                                "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                isReactOpen
+                                  ? "opacity-100 bg-chip-bg text-primary"
+                                  : "opacity-60 md:opacity-0 md:group-hover:opacity-100"
+                              )}
+                            >
+                              <SmilePlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+                          )}
+
+                          <div className="relative min-w-0">
+                            {isReactOpen && (
+                              <div
+                                data-reaction-popover="true"
+                                role="toolbar"
+                                aria-label={t.chat.reactToMessage}
+                                className={cn(
+                                  "absolute bottom-full z-20 mb-1.5 flex items-center gap-0.5 rounded-full border border-border bg-card px-1.5 py-1 shadow-lg",
+                                  isMine ? "right-0" : "left-0"
+                                )}
+                              >
+                                {REACTION_EMOJIS.map((emoji) => {
+                                  const reactedByMe = msgReactions.some(
+                                    (r) => r.emoji === emoji && r.reacted_by_me
+                                  );
+                                  return (
+                                    <button
+                                      key={emoji}
+                                      type="button"
+                                      onClick={() =>
+                                        void handleToggleReaction(msg.id, emoji)
+                                      }
+                                      aria-label={emoji}
+                                      className={cn(
+                                        "flex h-9 w-9 items-center justify-center rounded-full text-lg leading-none transition-transform hover:scale-110 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                        reactedByMe && "bg-chip-bg ring-1 ring-primary"
+                                      )}
+                                    >
+                                      {emoji}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            <div
+                              className={cn(
+                                isJumbo
+                                  ? "bg-transparent px-1 py-0.5 text-[36px] leading-[1.2] select-text"
+                                  : cn(
+                                      "rounded-card px-3.5 py-2 text-[15px] leading-[1.65] whitespace-pre-wrap break-words shadow-sm",
+                                      isMine
+                                        ? cn(
+                                            "bg-primary text-primary-foreground",
+                                            isGroupEnd && "rounded-br-sm"
+                                          )
+                                        : cn(
+                                            "border border-border bg-card text-foreground",
+                                            isGroupEnd && "rounded-bl-sm"
+                                          )
+                                    )
+                              )}
+                            >
+                              {msg.message_type === "audio" && msg.media_url ? (
+                                <VoiceMessageBubble
+                                  messageId={msg.id}
+                                  mediaUrl={msg.media_url}
+                                  durationSec={msg.media_duration_sec}
+                                  isMine={isMine}
+                                  playLabel={t.chat.voicePlay}
+                                  pauseLabel={t.chat.voicePause}
+                                />
+                              ) : (
+                                msg.body
+                              )}
+                            </div>
+                          </div>
+
+                          {canSend && msg.message_type !== "system" && !isMine && (
+                            <button
+                              type="button"
+                              data-reaction-popover="true"
+                              onClick={() =>
+                                setReactingMsgId((curr) =>
+                                  curr === msg.id ? null : msg.id
+                                )
+                              }
+                              aria-label={t.chat.reactToMessage}
+                              aria-expanded={isReactOpen}
+                              className={cn(
+                                "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                isReactOpen
+                                  ? "opacity-100 bg-chip-bg text-primary"
+                                  : "opacity-60 md:opacity-0 md:group-hover:opacity-100"
+                              )}
+                            >
+                              <SmilePlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+
+                        {msgReactions.length > 0 && (
                           <div
                             className={cn(
-                              "rounded-card px-3.5 py-2 text-[15px] leading-[1.65] whitespace-pre-wrap break-words shadow-sm",
-                              isMine
-                                ? cn(
-                                    "bg-primary text-primary-foreground",
-                                    isGroupEnd && "rounded-br-sm"
-                                  )
-                                : cn(
-                                    "border border-border bg-card text-foreground",
-                                    isGroupEnd && "rounded-bl-sm"
-                                  )
+                              "mt-1 flex flex-wrap items-center gap-1",
+                              isMine ? "justify-end pr-1" : "pl-9"
                             )}
                           >
-                            {msg.message_type === "audio" && msg.media_url ? (
-                              <VoiceMessageBubble
-                                messageId={msg.id}
-                                mediaUrl={msg.media_url}
-                                durationSec={msg.media_duration_sec}
-                                isMine={isMine}
-                                playLabel={t.chat.voicePlay}
-                                pauseLabel={t.chat.voicePause}
-                              />
-                            ) : (
-                              msg.body
-                            )}
+                            {msgReactions.map((r) => (
+                              <button
+                                key={r.emoji}
+                                type="button"
+                                disabled={!canSend}
+                                onClick={() =>
+                                  void handleToggleReaction(msg.id, r.emoji)
+                                }
+                                aria-label={`${r.emoji} ${r.count}`}
+                                aria-pressed={r.reacted_by_me}
+                                className={cn(
+                                  "inline-flex min-h-[26px] items-center gap-1 rounded-full border px-2 py-0.5 text-sm leading-none transition-colors disabled:opacity-60",
+                                  r.reacted_by_me
+                                    ? "border-primary/50 bg-chip-bg text-primary font-semibold"
+                                    : "border-border bg-card text-foreground hover:bg-muted"
+                                )}
+                              >
+                                <span>{r.emoji}</span>
+                                {r.count > 1 && (
+                                  <span className="text-xs tabular-nums">
+                                    {r.count}
+                                  </span>
+                                )}
+                              </button>
+                            ))}
                           </div>
-                        </div>
+                        )}
 
                         {isGroupEnd && (
                           <span
@@ -1352,56 +1634,81 @@ export function ChatInboxClient({ currentUser }: ChatInboxClientProps) {
                       ))}
                     </div>
 
-                    <form onSubmit={handleSubmit} noValidate className="flex items-end gap-2">
-                      <Textarea
-                        id="chat-input"
-                        rows={1}
-                        value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.shiftKey) {
-                            e.preventDefault();
-                            void sendText(draft, true);
-                          }
-                        }}
-                        placeholder={t.chat.inputPlaceholder}
-                        maxLength={2000}
-                        disabled={uploadingVoice}
-                        className="min-h-[44px] max-h-[110px] flex-1 resize-none py-2.5"
+                    <div className="relative">
+                      <ChatEmojiPicker
+                        open={emojiPickerOpen}
+                        onClose={() => setEmojiPickerOpen(false)}
+                        onSelect={handleInsertEmoji}
+                        anchorRef={emojiButtonRef}
                       />
-
-                      {canRecordVoice && (
+                      <form onSubmit={handleSubmit} noValidate className="flex items-end gap-2">
                         <Button
+                          ref={emojiButtonRef}
                           type="button"
                           variant="outline"
                           disabled={sending || uploadingVoice || !canSend}
-                          onClick={() => void startVoiceRecording()}
-                          aria-label={t.chat.recordVoice}
-                          className="min-h-[44px] min-w-[44px] px-3 shrink-0"
+                          onClick={() => setEmojiPickerOpen((prev) => !prev)}
+                          aria-label={t.chat.emojiButton}
+                          aria-expanded={emojiPickerOpen}
+                          className={cn(
+                            "min-h-[44px] min-w-[44px] px-3 shrink-0",
+                            emojiPickerOpen && "bg-chip-bg border-primary/50"
+                          )}
                         >
-                          {uploadingVoice ? (
+                          <Smile className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                        </Button>
+
+                        <Textarea
+                          ref={textareaRef}
+                          id="chat-input"
+                          rows={1}
+                          value={draft}
+                          onChange={(e) => setDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !e.shiftKey) {
+                              e.preventDefault();
+                              void sendText(draft, true);
+                            }
+                          }}
+                          placeholder={t.chat.inputPlaceholder}
+                          maxLength={2000}
+                          disabled={uploadingVoice}
+                          className="min-h-[44px] max-h-[110px] flex-1 resize-none py-2.5"
+                        />
+
+                        {canRecordVoice && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={sending || uploadingVoice || !canSend}
+                            onClick={() => void startVoiceRecording()}
+                            aria-label={t.chat.recordVoice}
+                            className="min-h-[44px] min-w-[44px] px-3 shrink-0"
+                          >
+                            {uploadingVoice ? (
+                              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                            ) : (
+                              <Mic className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                            )}
+                          </Button>
+                        )}
+
+                        <Button
+                          type="submit"
+                          variant="cta"
+                          disabled={sending || uploadingVoice || !canSend || !draft.trim()}
+                          aria-label={t.chat.send}
+                          className="min-h-[44px] shrink-0"
+                        >
+                          {sending ? (
                             <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
                           ) : (
-                            <Mic className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />
+                            <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                           )}
+                          <span className="hidden sm:inline">{t.chat.send}</span>
                         </Button>
-                      )}
-
-                      <Button
-                        type="submit"
-                        variant="cta"
-                        disabled={sending || uploadingVoice || !canSend || !draft.trim()}
-                        aria-label={t.chat.send}
-                        className="min-h-[44px] shrink-0"
-                      >
-                        {sending ? (
-                          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
-                        ) : (
-                          <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                        )}
-                        <span className="hidden sm:inline">{t.chat.send}</span>
-                      </Button>
-                    </form>
+                      </form>
+                    </div>
                   </>
                 )}
               </div>

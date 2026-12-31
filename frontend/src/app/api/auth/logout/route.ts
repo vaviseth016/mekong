@@ -3,10 +3,13 @@ import {
   ACCESS_COOKIE,
   API_V1_BASE,
   REFRESH_COOKIE,
+  checkSameOriginMutation,
   clearSessionCookies,
 } from "@/lib/api/bff";
 
 export async function POST(req: NextRequest) {
+  const csrfBlocked = checkSameOriginMutation(req);
+  if (csrfBlocked) return csrfBlocked;
   const accessToken = req.cookies.get(ACCESS_COOKIE)?.value;
   const refreshToken = req.cookies.get(REFRESH_COOKIE)?.value;
   try {

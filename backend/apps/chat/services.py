@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timezone as dt_timezone
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q, Sum
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from apps.accounts.models import User
 from apps.common.adapters import get_admin_alert_adapter
@@ -27,12 +29,47 @@ from apps.moderation.keyword_trie import scan_prohibited_keywords
 from apps.moderation.services import AuditLogService, ModerationService
 
 from .adapters import get_chat_realtime_adapter
-from .models import ChatMessage, Conversation
+from .models import ChatMessage, ChatMessageReaction, Conversation
 
 MAX_VOICE_BYTES = 512 * 1024
 MIN_VOICE_BYTES = 256
 MAX_VOICE_DURATION_SEC = 30
 MAX_VOICE_DURATION_GRACE_SEC = 35
+ALLOWED_REACTION_EMOJIS: tuple[str, ...] = ("❤️", "👍", "😂", "😮", "🙏")
+_REACTION_EMOJI_ORDER: dict[str, int] = {e: i for i, e in enumerate(ALLOWED_REACTION_EMOJIS)}
+
+
+def _normalize_reaction_emoji(raw: str) -> str:
+    cleaned = (raw or "").strip()
+    if cleaned == "\u2764":
+        cleaned = "\u2764\ufe0f"
+    if cleaned not in _REACTION_EMOJI_ORDER:
+        raise ValidationDomainError(
+            "Unsupported reaction emoji.",
+            code="INVALID_REACTION",
+        )
+    return cleaned
+
+
+def serialize_reactions(
+    reactions_iterable,
+    viewer_id: UUID | None = None,
+) -> list[dict]:
+    counts: dict[str, int] = {}
+    reacted_by_me: set[str] = set()
+    for r in reactions_iterable:
+        counts[r.emoji] = counts.get(r.emoji, 0) + 1
+        if viewer_id is not None and r.user_id == viewer_id:
+            reacted_by_me.add(r.emoji)
+    ordered = sorted(counts.keys(), key=lambda e: _REACTION_EMOJI_ORDER.get(e, 99))
+    return [
+        {
+            "emoji": emoji,
+            "count": counts[emoji],
+            "reacted_by_me": emoji in reacted_by_me,
+        }
+        for emoji in ordered
+    ]
 
 
 def _validate_voice_audio(raw_bytes: bytes) -> tuple[str, str]:
@@ -80,8 +117,21 @@ def _extract_cover_thumb(listing: Listing) -> str:
     return str(serialized.get("thumb_url") or serialized.get("display_url") or "")
 
 
-def serialize_message(msg: ChatMessage) -> dict:
+def serialize_message(
+    msg: ChatMessage,
+    *,
+    viewer: User | None = None,
+    reactions_override: list[dict] | None = None,
+) -> dict:
     media_url = get_storage_adapter().get_public_url(msg.media_key) if msg.media_key else None
+    reactions = (
+        reactions_override
+        if reactions_override is not None
+        else serialize_reactions(
+            msg.reactions.all(),
+            viewer_id=viewer.id if viewer else None,
+        )
+    )
     return {
         "id": str(msg.id),
         "conversation_id": str(msg.conversation_id),
@@ -92,6 +142,7 @@ def serialize_message(msg: ChatMessage) -> dict:
         "media_url": media_url,
         "media_mime": msg.media_mime or None,
         "media_duration_sec": msg.media_duration_sec or None,
+        "reactions": reactions,
         "created_at": msg.created_at.isoformat(),
     }
 
@@ -258,17 +309,50 @@ class ChatService:
         conversation_id: UUID,
         after_id: UUID | None = None,
         before_id: UUID | None = None,
+        reactions_since: str | None = None,
         limit: int = 40,
     ) -> dict:
         conv = cls.get_conversation_for_user(user=user, conversation_id=conversation_id)
         clamped = max(1, min(int(limit or 40), 50))
-        base_qs = ChatMessage.objects.filter(conversation=conv).select_related("sender")
+        server_time = timezone.now().isoformat()
+        base_qs = (
+            ChatMessage.objects.filter(conversation=conv)
+            .select_related("sender")
+            .prefetch_related("reactions")
+        )
 
         if after_id is not None:
             items = list(base_qs.filter(id__gt=after_id).order_by("id")[:clamped])
+            reaction_updates: list[dict] = []
+            if reactions_since:
+                since_dt = parse_datetime(reactions_since)
+                if since_dt is not None:
+                    if timezone.is_naive(since_dt):
+                        since_dt = timezone.make_aware(since_dt, dt_timezone.utc)
+                    updated_msgs = list(
+                        ChatMessage.objects.filter(
+                            conversation=conv,
+                            id__lte=after_id,
+                            updated_at__gte=since_dt,
+                        )
+                        .prefetch_related("reactions")
+                        .order_by("id")[:100]
+                    )
+                    reaction_updates = [
+                        {
+                            "message_id": str(m.id),
+                            "reactions": serialize_reactions(
+                                m.reactions.all(),
+                                viewer_id=user.id,
+                            ),
+                        }
+                        for m in updated_msgs
+                    ]
             return {
                 "conversation": serialize_conversation(conv, user),
-                "items": [serialize_message(m) for m in items],
+                "items": [serialize_message(m, viewer=user) for m in items],
+                "reaction_updates": reaction_updates,
+                "server_time": server_time,
                 "has_more": False,
             }
 
@@ -281,7 +365,9 @@ class ChatService:
         page.reverse()
         return {
             "conversation": serialize_conversation(conv, user),
-            "items": [serialize_message(m) for m in page],
+            "items": [serialize_message(m, viewer=user) for m in page],
+            "reaction_updates": [],
+            "server_time": server_time,
             "has_more": has_more,
         }
 
@@ -392,9 +478,75 @@ class ChatService:
                 ]
             conv.save(update_fields=update_fields)
 
-        payload = serialize_message(msg)
+        payload = serialize_message(msg, viewer=user, reactions_override=[])
         get_chat_realtime_adapter().publish_message(str(conv.id), payload)
         return msg
+
+    @classmethod
+    def toggle_reaction(
+        cls,
+        *,
+        user: User,
+        message_id: UUID,
+        emoji: str,
+    ) -> dict:
+        allowed, _ = SlidingWindowRateLimiter.allow(
+            f"chat_react:{user.id}",
+            limit=30,
+            window_seconds=60,
+        )
+        if not allowed:
+            raise RateLimitedError(
+                "You are reacting too quickly. Please wait a moment.",
+                code="CHAT_RATE_LIMITED",
+            )
+        clean_emoji = _normalize_reaction_emoji(emoji)
+
+        with transaction.atomic():
+            msg = (
+                ChatMessage.objects.select_for_update()
+                .select_related("conversation", "conversation__buyer", "conversation__seller")
+                .filter(id=message_id)
+                .first()
+            )
+            if not msg or user.id not in (msg.conversation.buyer_id, msg.conversation.seller_id):
+                raise NotFoundError("Message not found.", code="MESSAGE_NOT_FOUND")
+            conv = msg.conversation
+            if conv.status == Conversation.Status.BLOCKED:
+                raise ForbiddenError(
+                    "This conversation is blocked.",
+                    code="CONVERSATION_BLOCKED",
+                )
+            counterparty = conv.seller if conv.buyer_id == user.id else conv.buyer
+            if counterparty.status != User.Status.ACTIVE:
+                raise ForbiddenError(
+                    "This user account is no longer active.",
+                    code="COUNTERPARTY_INACTIVE",
+                )
+
+            existing = ChatMessageReaction.objects.filter(message=msg, user=user).first()
+            if existing and existing.emoji == clean_emoji:
+                existing.delete()
+            elif existing:
+                existing.emoji = clean_emoji
+                existing.save(update_fields=["emoji", "updated_at"])
+            else:
+                ChatMessageReaction.objects.create(
+                    message=msg,
+                    user=user,
+                    emoji=clean_emoji,
+                )
+
+            msg.updated_at = timezone.now()
+            msg.save(update_fields=["updated_at"])
+            all_reactions = list(
+                ChatMessageReaction.objects.filter(message=msg).order_by("created_at")
+            )
+
+        return {
+            "message_id": str(msg.id),
+            "reactions": serialize_reactions(all_reactions, viewer_id=user.id),
+        }
 
     @classmethod
     def send_voice_message(
@@ -520,7 +672,7 @@ class ChatService:
                 pass
             raise
 
-        payload = serialize_message(msg)
+        payload = serialize_message(msg, viewer=user, reactions_override=[])
         get_chat_realtime_adapter().publish_message(str(conv.id), payload)
         return msg
 

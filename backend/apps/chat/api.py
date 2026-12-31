@@ -25,6 +25,10 @@ class SendMessageIn(Schema):
     body: str
 
 
+class ReactMessageIn(Schema):
+    emoji: str
+
+
 class ReportConversationIn(Schema):
     reason: str
     details: str = ""
@@ -62,6 +66,7 @@ def list_messages(
     conversation_id: UUID,
     after_id: UUID | None = None,
     before_id: UUID | None = None,
+    reactions_since: str | None = None,
     limit: int = 40,
 ):
     return ChatService.list_messages(
@@ -69,6 +74,7 @@ def list_messages(
         conversation_id=conversation_id,
         after_id=after_id,
         before_id=before_id,
+        reactions_since=reactions_since,
         limit=limit,
     )
 
@@ -82,7 +88,19 @@ def send_message(request, conversation_id: UUID, payload: SendMessageIn):
         body=payload.body,
         ip_hash=ip_hash,
     )
-    return JsonResponse(serialize_message(msg), status=201)
+    return JsonResponse(
+        serialize_message(msg, viewer=request.auth, reactions_override=[]),
+        status=201,
+    )
+
+
+@router.post("/messages/{message_id}/react", auth=AuthBearer())
+def react_to_message(request, message_id: UUID, payload: ReactMessageIn):
+    return ChatService.toggle_reaction(
+        user=request.auth,
+        message_id=message_id,
+        emoji=payload.emoji,
+    )
 
 
 @router.post("/conversations/{conversation_id}/audio", auth=AuthBearer())
@@ -101,7 +119,10 @@ def send_voice_message(
         duration_sec=duration_sec,
         ip_hash=ip_hash,
     )
-    return JsonResponse(serialize_message(msg), status=201)
+    return JsonResponse(
+        serialize_message(msg, viewer=request.auth, reactions_override=[]),
+        status=201,
+    )
 
 
 @router.post("/conversations/{conversation_id}/read", auth=AuthBearer())

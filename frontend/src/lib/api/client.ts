@@ -116,6 +116,10 @@ const KM_ERROR_BY_CODE: Record<string, string> = {
   IDENTIFIER_BLOCKED: "ព័ត៌មាននេះត្រូវបានហាមឃាត់មិនឱ្យប្រើប្រាស់ទេ។",
   INVALID_CREDENTIALS: "អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ។",
   LOGIN_RATE_LIMITED: "អ្នកបានព្យាយាមចូលខុសច្រើនដង។ សូមរង់ចាំបន្តិចហើយសាកល្បងម្តងទៀត។",
+  REGISTER_RATE_LIMITED: "អ្នកបានស្នើចុះឈ្មោះច្រើនដងពេក។ សូមរង់ចាំបន្តិចហើយសាកល្បងម្តងទៀត។",
+  REPORT_RATE_LIMITED: "អ្នកបានផ្ញើរបាយការណ៍ច្រើនដងពេក។ សូមរង់ចាំបន្តិចហើយសាកល្បងម្តងទៀត។",
+  CSRF_ORIGIN_MISMATCH: "សំណើត្រូវបានបដិសេធដោយមូលហេតុសុវត្ថិភាព។ សូមផ្ទុកទំព័រឡើងវិញហើយសាកល្បងម្តងទៀត។",
+  PAYLOAD_TOO_LARGE: "ទំហំឯកសារឬទិន្នន័យធំពេក (អតិបរមា 6MB)។",
   ACCOUNT_SUSPENDED: "គណនីនេះត្រូវបានផ្អាកបណ្ដោះអាសន្ន។",
   IDENTITY_NOT_VERIFIED: "សូមផ្ទៀងផ្ទាត់អ៊ីមែល ឬ Telegram របស់អ្នកជាមុនសិន។",
   CONTACT_METHOD_REQUIRED:
@@ -135,6 +139,8 @@ const KM_ERROR_BY_CODE: Record<string, string> = {
   AUDIO_TOO_LARGE: "សារជាសំឡេងមានទំហំធំពេក (អតិបរមា 512 KB / 30 វិនាទី)។",
   AUDIO_TOO_LONG: "សារជាសំឡេងអាចថតបានអតិបរមា 30 វិនាទីប៉ុណ្ណោះ។",
   INVALID_AUDIO: "ទម្រង់ឯកសារសំឡេងមិនត្រឹមត្រូវ ឬខ្លីពេកទេ។ សូមសាកល្បងថតម្តងទៀត។",
+  INVALID_REACTION: "Emoji ប្រតិកម្មនេះមិនត្រូវបានគាំទ្រទេ។",
+  MESSAGE_NOT_FOUND: "រកមិនឃើញសារនេះទេ។",
   CANNOT_FOLLOW_SELF: "អ្នកមិនអាចតាមដានគណនីផ្ទាល់ខ្លួនរបស់អ្នកបានទេ។",
   CANNOT_REVIEW_SELF: "អ្នកមិនអាចវាយតម្លៃគណនីផ្ទាល់ខ្លួនរបស់អ្នកបានទេ។",
   CHAT_REQUIRED_FOR_REVIEW:

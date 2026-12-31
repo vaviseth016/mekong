@@ -77,8 +77,8 @@ def test_health_and_openapi_endpoints():
     assert r.status_code == 200
     assert r.json()["checks"] == {"database": "ok", "cache": "ok"}
     spec = client.get("/api/v1/openapi.json")
-    assert spec.status_code == 200
-    assert spec.json()["info"]["title"] == "Mekong (មេគង្គ) API"
+    assert spec.status_code == 404
+    assert client.get("/api/v1/docs").status_code == 404
 
 
 @pytest.mark.django_db
